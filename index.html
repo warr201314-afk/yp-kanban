@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>意派服饰 · 经营看板</title>
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--ink:#111827;--muted:#6b7280;--line:#e6e8eb;
+        --brand:#9f1239;--cost:#7c8899;--profit:#0f766e;--neg:#b91c1c}
+  *{box-sizing:border-box}
+  html,body{max-width:100%;overflow-x:hidden}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1100px;margin:0 auto;padding:18px 16px 40px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  h1{font-size:20px;margin:0;letter-spacing:.5px}
+  h1 span{color:var(--brand)}
+  .meta{font-size:12px;color:var(--muted);line-height:1.6;text-align:right}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .tab{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:13px;color:#374151;cursor:pointer}
+  .tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .dates{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-left:auto;flex-wrap:wrap;min-width:0;max-width:100%}
+  .two>div{min-width:0}
+  .twrap{min-width:0}
+  input[type=date]{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;color:#374151;background:#fff;min-width:0}
+  .twrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .twrap table{width:100%}
+  #cmp{min-width:520px}
+  .grid{display:grid;gap:12px;min-width:0}
+  .k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media(max-width:860px){.k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .card{background:var(--card);border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(16,24,40,.05);min-width:0}
+  .kpi .label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:2px;display:inline-block}
+  .kpi .value{font-size:28px;font-weight:700;margin-top:8px;font-variant-numeric:tabular-nums;letter-spacing:-.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kpi .value small{font-size:14px;font-weight:600;color:var(--muted);margin-left:2px}
+  .kpi .sub{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+  .kpi .delta{font-size:12px;margin-top:4px;font-variant-numeric:tabular-nums}
+  .krow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .krow .value{margin-top:0}
+  .krow .delta{margin-top:0;margin-left:auto;font-size:12px;font-weight:600;white-space:nowrap;
+               background:#f5f6f8;border-radius:7px;padding:2px 9px}
+  .hide{display:none}
+  .morebtn{margin-top:10px;width:100%;border:1px dashed #d1d5db;background:#fafafa;color:#6b7280;border-radius:8px;padding:8px;font-size:12px;cursor:pointer}
+  .morebtn:hover{background:#f3f4f6}
+  .syncbtn{border:0;background:var(--brand);color:#fff;border-radius:999px;padding:8px 18px;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+  .syncbtn:active{opacity:.85}
+  .syncbtn[disabled]{background:#9ca3af;cursor:default}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:1000;padding:16px}
+  .modal.show{display:flex}
+  .mbox{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:400px;box-shadow:0 20px 40px rgba(0,0,0,.22)}
+  .mbox h3{margin:0 0 4px;font-size:16px}
+  .mbox p{margin:0 0 14px;font-size:12.5px;color:#6b7280}
+  .mbox button{display:block;width:100%;margin-bottom:8px;border:1px solid #e5e7eb;background:#fff;border-radius:10px;padding:12px;cursor:pointer;text-align:left}
+  .mbox button b{display:block;font-size:14px;margin-bottom:2px;color:#111827}
+  .mbox button span{font-size:11.5px;color:#6b7280}
+  .mbox button.primary{background:var(--brand);border-color:var(--brand)}
+  .mbox button.primary b,.mbox button.primary span{color:#fff}
+  .mbox button.ghost{border:0;background:transparent;color:#6b7280;text-align:center;padding:8px}
+  .up{color:#c0392b} .down{color:#0f766e} .flat{color:#9ca3af}
+  .badge{display:inline-block;font-size:10px;line-height:1.4;padding:1px 5px;margin-left:4px;border-radius:4px;background:#fef3c7;color:#92400e;vertical-align:1px;font-weight:500}
+  .sec-title{display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 10px}
+  .sec-title h2{font-size:15px;margin:0}
+  .ptag{font-size:11px;color:#9ca3af;font-weight:400;margin-left:6px}
+  .sec-title .hint{font-size:12px;color:var(--muted)}
+  header,.toolbar,.sec-title{min-width:0}
+  .chart{display:flex;gap:10px;overflow-x:auto;padding:6px 2px 0;scrollbar-width:thin;max-width:100%}
+  .chart.fit{justify-content:center}
+  .chart.fit .m{flex:1 1 0;min-width:0;max-width:96px}
+  .chart.fit .bar{width:18px}
+  .kpi .sub,.kpi .label{overflow-wrap:anywhere}
+  .m{min-width:46px;display:flex;flex-direction:column;align-items:center;gap:4px}
+  .bars{display:flex;align-items:flex-end;gap:3px;height:150px}
+  .bar{width:13px;border-radius:3px 3px 0 0;min-height:1px}
+  .bar.s{background:var(--brand)} .bar.c{background:#aab3c0}
+  .m .lbl{font-size:10px;color:var(--muted);white-space:nowrap}
+  .m .mg{font-size:10px;font-variant-numeric:tabular-nums}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:860px){.two{grid-template-columns:1fr}}
+  .rank{display:flex;flex-direction:column;gap:11px;margin-top:4px}
+  .rk{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;font-size:13px}
+  .rk .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .track{background:#f0f1f4;height:7px;border-radius:4px;margin-top:5px;overflow:hidden}
+  .fill{height:100%;background:var(--brand);border-radius:4px}
+  .amt{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{color:var(--muted);font-weight:500;text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{text-align:right;padding:8px 6px;border-bottom:1px solid #f1f2f4;font-variant-numeric:tabular-nums}
+  th:first-child,td:first-child{text-align:left}
+  tr:last-child td{border-bottom:none}
+  .note{font-size:12px;color:var(--muted);line-height:1.9;margin-top:14px}
+  .note b{color:#374151}
+  .warnbar{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.8;margin-top:12px}
+  @media(max-width:640px){
+    body{font-size:14.5px;-webkit-text-size-adjust:100%}
+    .wrap{padding:14px 12px 36px}
+    header{display:block}
+    header>div:last-child{text-align:left!important;margin-top:10px}
+    .syncbtn{width:100%;padding:10px;font-size:14px}
+    #sync-status{font-size:11px}
+    .toolbar{gap:5px;margin-bottom:12px}
+    .tab{padding:6px 8px;font-size:11.5px}
+    .dates{width:100%;margin-left:0;justify-content:space-between}
+    .dates input{flex:1 1 0}
+    .kpi .value{font-size:25px}
+    .kpi .value small{font-size:13px}
+    .k3 .kpi .value{font-size:20px!important}
+    .k3 .kpi .sub{font-size:11px}
+    .k3 .card{padding:12px}
+    .card{padding:14px}
+    .sec-title{margin:20px 0 10px}
+    .sec-title .hint{display:none}
+    .m{min-width:25px}
+    .chart{gap:1px;padding-left:0;padding-right:0}
+    .bars{gap:1px;height:165px}
+    .bar{width:7px}
+    .m .mg{display:none}
+    .m .lbl{font-size:8px}
+    .chart.fit .bar{width:7px}
+    .twrap table{min-width:0;width:100%}
+    #cmp{min-width:0}
+    #cmp th:nth-child(3),#cmp td:nth-child(3){display:none}
+    #cmp th:nth-child(6),#cmp td:nth-child(6){display:none}
+    #cmp td,#cmp th{white-space:nowrap}
+    #cmp td:first-child{white-space:normal}
+    #top-model th:nth-child(4),#top-model td:nth-child(4){display:none}
+    #annual th:nth-child(5),#annual td:nth-child(5){display:none}
+    #annual th,#annual td{font-size:11.5px}
+    th,td{padding:8px 5px;font-size:12px}
+    .note{font-size:11.5px;line-height:1.85}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>意派服饰 · <span>经营看板</span></h1>
+      <div class="meta" id="meta" style="text-align:left;margin-top:4px"></div></div>
+    <div class="meta" style="text-align:right">
+      <button class="syncbtn" id="sync-btn">同步数据</button>
+      <div id="sync-status" style="margin-top:6px">内部使用 · 数据来自 Excel 明细</div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <button class="tab" data-p="ytd">今年</button>
+    <button class="tab" data-p="last">去年</button>
+    <button class="tab" data-p="roll">近12月</button>
+    <button class="tab" data-p="h6">近半年</button>
+    <button class="tab" data-p="m3">近3月</button>
+    <button class="tab on" data-p="m1">近1月</button>
+    <button class="tab" data-p="all">全部</button>
+    <div class="dates"><input type="date" id="from"> <span>至</span> <input type="date" id="to">
+      <button class="tab" id="apply">查询</button></div>
+  </div>
+
+  <div class="grid k4">
+    <div class="card kpi"><div class="label"><i class="dot" style="background:#9f1239"></i>销售额（净）</div>
+      <div class="krow"><div class="value" id="v-sales">—</div><div class="delta" id="d-sales"></div></div></div>
+    <div class="card kpi"><div class="label"><i class="dot" style="background:#7c8899"></i>成本（进货支出）</div>
+      <div class="krow"><div class="value" id="v-cost">—</div><div class="delta" id="d-cost"></div></div></div>
+    <div class="card kpi"><div class="label"><i class="dot" style="background:#0f766e"></i>利润（经营差额）</div>
+      <div class="krow"><div class="value" id="v-profit">—</div><div class="delta" id="d-profit"></div></div></div>
+    <div class="card kpi"><div class="label">毛利率</div>
+      <div class="krow"><div class="value" id="v-margin">—</div><div class="delta" id="d-margin"></div></div></div>
+  </div>
+
+  <div class="grid k3" style="margin-top:12px">
+    <div class="card kpi"><div class="label">销售件数</div>
+      <div class="krow"><div class="value" style="font-size:24px" id="v-qty">—</div><div class="delta" id="d-qty"></div></div></div>
+    <div class="card kpi"><div class="label">客单价（每件）</div>
+      <div class="krow"><div class="value" style="font-size:24px" id="v-aov">—</div><div class="delta" id="d-aov"></div></div></div>
+    <div class="card kpi"><div class="label">退换率</div>
+      <div class="krow"><div class="value" style="font-size:24px" id="v-ret">—</div><div class="delta" id="d-ret"></div></div></div>
+  </div>
+
+  <div class="sec-title"><h2>月度走势</h2><span class="hint">红柱=销售额，灰柱=成本；按月看时下标注毛利率，* 为未过完</span></div>
+  <div class="card"><div class="chart" id="chart"></div></div>
+
+  <div class="sec-title"><h2>同期对照</h2><span class="hint">同样的口径，换个时间看</span></div>
+  <div class="card"><div class="twrap"><table id="cmp"></table></div></div>
+
+  <div class="two" style="margin-top:18px">
+    <div><div class="sec-title"><h2>客户 TOP10<span id="cust-period" class="ptag"></span></h2><span class="hint">按销售额</span></div>
+      <div class="card"><div class="rank" id="top-cust"></div>
+        <div class="sub" id="recv-note" style="margin-top:14px;line-height:1.8"></div></div></div>
+    <div><div class="sec-title"><h2>热销款 TOP30</h2><span class="hint">按销售件数，默认展开前 10</span></div>
+      <div class="card"><div class="twrap"><table id="top-model"></table></div>
+        <button class="morebtn" id="model-more">展开全部 30 款 ▼</button></div></div>
+  </div>
+
+  <div class="warnbar" id="warn" style="display:none"></div>
+
+  <div class="note">
+    <b>口径说明</b><br>
+    1. 销售额（净）＝ 发货金额 − 退货退款；件数同理。退货按备注含「退货 / 退回」识别。<br>
+    2. 成本 ＝ 同期进货支出（内胆、袖子、领子、马甲、加工费等），<b>不含</b>人工、房租、税费，也<b>没做</b>库存结转；毛利率 ＝（销售额 − 成本）÷ 销售额，其中「利润」是经营差额，单月会被备货节奏带偏。<br>
+    3. <b>今年 / 去年＝财年</b>：以除夕为分界（今年 2026-02-16 起，去年 2025-01-28～2026-02-15）；「近12月 / 近半年 / 近3月 / 近1月」按自然月和最近 12 个整月算。<br>
+    4. 退换率 ＝ 退货 ÷ 发货，<b>不含阮可友、郭振海</b>；这两人按年度结算：出现集中退货（15 天内累计 ≥5 万）即结算末位点，再往前找上一次集中退货为起点，这段期间的销售额才算有效。<br>
+    5. 客单价 ＝ 销售额 ÷ 件数（每件价）；括号里附每单件数和单数（同一客户同一天算一单）。<br>
+    6. 累计应收 ＝ 全部历史净销售额 − 已付款，<b>不随上方时间变化</b>；客户 TOP10 和热销款 TOP30 则完全跟随上方时间。<br>
+    <span id="foot"></span>
+  </div>
+</div>
+
+<script>
+let D, S, B, P, M, ANNUAL, OVERALL_RATE_X;
+function setData(d){
+  D = d; S = d.sales; B = d.buys; P = d.parties; M = d.models;
+  ANNUAL = new Set((d.meta && d.meta.annual) || []);
+  let g = 0, r = 0;
+  for (const x of S){
+    if (ANNUAL.has(P[x[1]])) continue;
+    if (x[5] > 0) g += x[4]; else r += x[4];
+  }
+  OVERALL_RATE_X = g ? r/g : 0;
+}
+// 财年：以除夕为分界（除夕当天算新财年第一天，到次年除夕前一天为止）
+const FY = [
+  {s:20240209, e:20250127},
+  {s:20250128, e:20260215},
+  {s:20260216, e:20270204},
+  {s:20270205, e:20280205}
+];
+
+const pad = n => String(n).padStart(2,'0');
+const ymd = n => ({y:Math.floor(n/10000), m:Math.floor(n/100)%100, d:n%100});
+const toInt = (y,m,d) => y*10000 + m*100 + d;
+const fmtDate = n => { const t = ymd(n); return t.y + '-' + pad(t.m) + '-' + pad(t.d); };
+const fmtMoney = n => {
+  const a = Math.abs(n);
+  if (a >= 10000) return (n/10000).toFixed(1).replace(/\.0$/,'') + '<small>万</small>';
+  return Math.round(n).toLocaleString('zh-CN') + '<small>元</small>';
+};
+const fmtShort = n => Math.abs(n) >= 10000 ? (n/10000).toFixed(0) + '万' : Math.round(n).toLocaleString('zh-CN');
+const pct = n => (n*100).toFixed(1) + '%';
+
+let state = {from:0, to:0, preset:'m1'};
+
+function dayNum(n){ const t = ymd(n); return Date.UTC(t.y, t.m-1, t.d) / 86400000; }
+
+function series(from, to){
+  const daily = (dayNum(to) - dayNum(from)) <= 45;
+  const map = new Map();
+  if (daily){
+    for (let d = dayNum(from); d <= dayNum(to); d++){
+      const dt = new Date(d * 86400000);
+      const key = toInt(dt.getUTCFullYear(), dt.getUTCMonth()+1, dt.getUTCDate());
+      map.set(key, {label: pad(dt.getUTCMonth()+1) + '/' + pad(dt.getUTCDate()), s:0, c:0});
+    }
+  } else {
+    for (let d = dayNum(from); d <= dayNum(to); d += 1){
+      const dt = new Date(d * 86400000);
+      const y = dt.getUTCFullYear(), mo = dt.getUTCMonth()+1;
+      const key = y*100 + mo;
+      if (!map.has(key)) map.set(key, {y, m:mo, label: String(y).slice(2) + '/' + pad(mo), s:0, c:0});
+    }
+  }
+  const keyOf = r => daily ? r[0] : (ymd(r[0]).y*100 + ymd(r[0]).m);
+  for (const r of S){
+    if (r[0] < from || r[0] > to) continue;
+    const k = keyOf(r);
+    if (map.has(k)) map.get(k).s += r[4]*r[5];
+  }
+  for (const r of B){
+    if (r[0] < from || r[0] > to) continue;
+    const k = keyOf(r);
+    if (map.has(k)) map.get(k).c += r[3]*r[4];
+  }
+  return {daily, items:[...map.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1])};
+}
+
+function calc(from, to){
+  let gross=0, ret=0, qty=0, cost=0;
+  let grossX=0, retX=0, rowsX=0, rowsRetX=0;
+  const orderSet = new Set();
+  const byP = new Map(), byM = new Map();
+  for (const r of S){
+    if (r[0] < from || r[0] > to) continue;
+    const amt = r[4], q = r[3], sign = r[5];
+    if (sign > 0){ gross += amt; qty += q; orderSet.add(r[1] + '|' + r[0]); } else { ret += amt; qty -= q; }
+    if (!ANNUAL.has(P[r[1]])){
+      rowsX++;
+      if (sign > 0) grossX += amt; else { retX += amt; rowsRetX++; }
+    }
+    if (!byP.has(r[1])) byP.set(r[1], {amt:0, gross:0, ret:0});
+    const p = byP.get(r[1]);
+    p.amt += amt*sign; if (sign>0) p.gross += amt; else p.ret += amt;
+    if (r[2] >= 0){
+      if (!byM.has(r[2])) byM.set(r[2], {amt:0, qty:0});
+      const mo = byM.get(r[2]); mo.amt += amt*sign; mo.qty += q*sign;
+    }
+  }
+  for (const r of B){ if (r[0] < from || r[0] > to) continue; cost += r[3]*r[4]; }
+  const sales = gross - ret, profit = sales - cost;
+  const orders = orderSet.size;
+  return {from, to, gross, ret, sales, qty, cost, profit, orders,
+          aov: orders ? sales/orders : null,
+          rateX: grossX ? retX/grossX : null,
+          rowsRateX: rowsX ? rowsRetX/rowsX : null,
+          grossX, retX,
+          margin: sales > 0 ? profit/sales : null, byP, byM};
+}
+
+function prevRange(){
+  if (state.preset === 'all') return null;
+  const a = ymd(state.from), b = ymd(state.to);
+  const f = toInt(a.y-1, a.m, a.d), t = toInt(b.y-1, b.m, b.d);
+  if (f < D.meta.minDate) return null;
+  return [f, t];
+}
+
+function deltaHTML(cur, prev, goodWhenUp){
+  if (prev === null || prev === undefined || prev === 0) return '<span class="flat">—</span>';
+  const v = (cur - prev) / Math.abs(prev);
+  const arrow = v > 0.0005 ? '↑' : (v < -0.0005 ? '↓' : '→');
+  const good = goodWhenUp ? v >= 0 : v <= 0;
+  const cls = Math.abs(v) < 0.005 ? 'flat' : (good ? 'up' : 'down');
+  return '<span class="' + cls + '">' + arrow + ' ' + Math.abs(v*100).toFixed(1) + '%</span>';
+}
+
+function ppHTML(cur, prev, goodWhenDown){
+  if (prev === null || prev === undefined || cur === null) return '<span class="flat">—</span>';
+  const d = cur - prev;
+  if (Math.abs(d) > 1) return '<span class="flat">—</span>';
+  const arrow = d > 0.0005 ? '↑' : (d < -0.0005 ? '↓' : '→');
+  const good = goodWhenDown ? d <= 0 : d >= 0;
+  const cls = Math.abs(d) < 0.0005 ? 'flat' : (good ? 'up' : 'down');
+  return '<span class="' + cls + '">' + arrow + ' ' + Math.abs(d*100).toFixed(1) + '%</span>';
+}
+
+function deltaAmtHTML(cur, prev, goodWhenUp){
+  if (prev === null || prev === undefined) return '<span class="flat">—</span>';
+  const d = cur - prev;
+  const arrow = d > 0.5 ? '↑' : (d < -0.5 ? '↓' : '→');
+  const good = goodWhenUp ? d >= 0 : d <= 0;
+  const cls = Math.abs(d) < 1 ? 'flat' : (good ? 'up' : 'down');
+  return '<span class="' + cls + '">' + arrow + ' ' + fmtShort(Math.abs(d)) + '</span>';
+}
+
+function render(){
+  const c = calc(state.from, state.to);
+  const pr = prevRange();
+  const p = pr ? calc(pr[0], pr[1]) : null;
+  const PN = {ytd:'今年', last:'去年', roll:'近12月', h6:'近半年', m3:'近3月', m1:'近1月', all:'全部', custom:'自定义'};
+  document.getElementById('cust-period').textContent = '· ' + (PN[state.preset] || '');
+
+  document.getElementById('v-sales').innerHTML = fmtMoney(c.sales);
+  document.getElementById('d-sales').innerHTML = deltaHTML(c.sales, p ? p.sales : null, true);
+
+  document.getElementById('v-cost').innerHTML = fmtMoney(c.cost);
+  document.getElementById('d-cost').innerHTML = deltaHTML(c.cost, p ? p.cost : null, false);
+
+  const pvEl = document.getElementById('v-profit');
+  pvEl.innerHTML = fmtMoney(c.profit);
+  pvEl.style.color = c.profit < 0 ? '#0f766e' : 'var(--ink)';
+  document.getElementById('d-profit').innerHTML = deltaAmtHTML(c.profit, p ? p.profit : null, true);
+
+  document.getElementById('v-margin').innerHTML = c.margin === null ? '—' : pct(c.margin);
+  document.getElementById('d-margin').innerHTML = ppHTML(c.margin, p ? p.margin : null, false);
+
+  document.getElementById('v-qty').innerHTML = Math.round(c.qty).toLocaleString('zh-CN') + '<small>件</small>';
+  document.getElementById('d-qty').innerHTML = deltaHTML(c.qty, p ? p.qty : null, true);
+
+  const unit = c.qty ? c.sales/c.qty : null;
+  const unitPrev = (p && p.qty) ? p.sales/p.qty : null;
+  document.getElementById('v-aov').innerHTML = unit === null ? '—' : Math.round(unit).toLocaleString('zh-CN') + '<small>元</small>';
+  document.getElementById('d-aov').innerHTML = deltaHTML(unit, unitPrev, true);
+
+  document.getElementById('v-ret').innerHTML = c.rateX === null ? '—' : pct(c.rateX);
+  document.getElementById('d-ret').innerHTML = ppHTML(c.rateX, p ? p.rateX : null, true);
+
+  renderChart(c); renderCompare(); renderTopCust(c); renderTopModel(c); renderRecvNote(); renderWarn(c);
+}
+
+function renderChart(c){
+  const res = series(state.from, state.to);
+  const ms = res.items;
+  const box = document.getElementById('chart');
+  if (!ms.length){ box.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:20px">当前区间没有数据</div>'; return; }
+  const maxD = ymd(D.meta.maxDate);
+  box.className = 'chart' + (ms.length <= 31 ? ' fit' : '');
+  const max = Math.max(...ms.map(o => Math.max(o.s, o.c)), 1);
+  const step = res.daily ? (window.innerWidth < 640 ? 4 : 2) : 1;
+  box.innerHTML = ms.map((o, i) => {
+    const hs = Math.max(1, Math.round(Math.abs(o.s) / max * 150));
+    const hc = Math.max(1, Math.round(o.c / max * 150));
+    const m = (!res.daily && o.s > 0) ? (o.s - o.c) / o.s : null;
+    const color = m === null ? '#9ca3af' : (m >= 0 ? '#0f766e' : '#b91c1c');
+    const partial = (!res.daily && o.y === maxD.y && o.m === maxD.m) ? '*' : '';
+    const txt = res.daily ? '' : (m === null ? '—' : (m < 0 ? '亏' : (m*100).toFixed(0) + '%'));
+    const label = res.daily ? (i % step === 0 ? o.label : '') : (o.label + partial);
+    return '<div class="m" title="销售 ' + fmtShort(o.s) + ' / 成本 ' + fmtShort(o.c) + '">' +
+      '<div class="bars"><div class="bar s" style="height:' + hs + 'px"></div>' +
+      '<div class="bar c" style="height:' + hc + 'px"></div></div>' +
+      '<div class="mg" style="color:' + color + '">' + txt + '</div>' +
+      '<div class="lbl">' + label + '</div></div>';
+  }).join('');
+}
+
+function currentFY(){
+  const m = D.meta.maxDate;
+  for (const f of FY) if (m >= f.s && m <= f.e) return f;
+  return FY[FY.length - 1];
+}
+function prevFY(){
+  const f = currentFY(); const i = FY.indexOf(f);
+  return i > 0 ? FY[i - 1] : null;
+}
+
+function periodFor(kind){
+  const maxD = D.meta.maxDate, t = ymd(maxD);
+  if (kind === 'ytd'){ return [currentFY().s, maxD]; }
+  if (kind === 'last'){ const p = prevFY(); return p ? [p.s, Math.min(p.e, maxD)] : [D.meta.minDate, maxD]; }
+  if (kind === 'roll'){
+    const dt = new Date(t.y, t.m-1, 1); dt.setMonth(dt.getMonth()-11);
+    return [toInt(dt.getFullYear(), dt.getMonth()+1, 1), maxD];
+  }
+  if (kind === 'h6' || kind === 'm3' || kind === 'm1'){
+    const n = kind === 'h6' ? 6 : (kind === 'm3' ? 3 : 1);
+    const dt = new Date(t.y, t.m-1, 1); dt.setMonth(dt.getMonth()-(n-1));
+    return [toInt(dt.getFullYear(), dt.getMonth()+1, 1), maxD];
+  }
+  return [D.meta.minDate, maxD];
+}
+
+function renderCompare(){
+  const cfg = [['近 12 个月','roll'], ['今年（财年）','ytd'], ['去年（财年）','last'], ['全部','all']];
+  let html = '<thead><tr><th>区间</th><th>销售额</th><th>成本</th><th>利润</th><th>毛利率</th><th>退换率</th></tr></thead><tbody>';
+  for (const [name, k] of cfg){
+    const [f, t] = periodFor(k); const c = calc(f, t);
+    html += '<tr><td>' + name + '<div style="color:#9ca3af;font-size:11px">' + fmtDate(f) + ' ~ ' + fmtDate(t) + '</div></td>' +
+      '<td>' + fmtShort(c.sales) + '</td><td>' + fmtShort(c.cost) + '</td>' +
+      '<td style="color:' + (c.profit>=0?'#0f766e':'#b91c1c') + '">' + fmtShort(c.profit) + '</td>' +
+      '<td>' + (c.margin===null?'—':pct(c.margin)) + '</td>' +
+      '<td>' + (c.rateX===null?'—':pct(c.rateX)) + '</td></tr>';
+  }
+  document.getElementById('cmp').innerHTML = html + '</tbody>';
+}
+
+function renderTopCust(c){
+  const fyStart = currentFY().s;
+  const arr = [...c.byP.entries()].map(([i,o]) => {
+    const name = P[i];
+    if (ANNUAL.has(name)){
+      // 年度结算客户：排行只算本财年之前的往年销售额，今年未结算不参与
+      let past = 0;
+      for (const r of S){
+        if (r[1] !== i || r[0] < state.from || r[0] > state.to || r[0] >= fyStart) continue;
+        past += r[4] * r[5];
+      }
+      return [name, past, true];
+    }
+    return [name, o.amt, false];
+  }).filter(a => a[1] > 0).sort((a,b)=> b[1]-a[1]).slice(0, 10);
+  const max = Math.max(...arr.map(a=>Math.abs(a[1])), 1);
+  document.getElementById('top-cust').innerHTML = arr.map((a,i) =>
+    '<div class="rk"><div style="color:#9ca3af;font-size:11px">' + (i+1) + '</div>' +
+    '<div><div class="nm">' + a[0] + (a[2] ? '<span class="badge">仅往年</span>' : '') +
+    '</div><div class="track"><div class="fill" style="width:' +
+    Math.max(2, Math.abs(a[1])/max*100) + '%"></div></div></div>' +
+    '<div class="amt">' + fmtShort(a[1]) + '</div></div>').join('');
+}
+
+function renderTopModel(c){
+  const arr = [...c.byM.entries()].map(([i,o]) => [M[i], o.qty, o.amt])
+    .sort((a,b)=> (b[1]-a[1]) || (b[2]-a[2])).slice(0, 30);
+  let html = '<thead><tr><th>款号</th><th>件数</th><th>销售额</th><th>均价</th></tr></thead><tbody>';
+  arr.forEach((a, i) => {
+    html += '<tr class="' + (i >= 10 ? 'more hide' : '') + '"><td>' + a[0] + '</td><td>' + Math.round(a[1]) +
+      '</td><td>' + fmtShort(a[2]) + '</td>' +
+      '<td>' + (a[1] > 0 ? Math.round(a[2]/a[1]).toLocaleString('zh-CN') : '—') + '</td></tr>';
+  });
+  document.getElementById('top-model').innerHTML = html + '</tbody>';
+  const btn = document.getElementById('model-more');
+  if (arr.length > 10){
+    btn.style.display = 'block';
+    btn.textContent = '展开全部 ' + arr.length + ' 款 ▼';
+    btn.classList.remove('open');
+  } else {
+    btn.style.display = 'none';
+  }
+}
+
+function renderRecvNote(){
+  let total = 0, ann = 0; const parts = [];
+  for (const r of D.recv){
+    total += r[3];
+    if (ANNUAL.has(r[0])) ann += r[3];
+  }
+  for (const st of (D.settlement || [])){
+    const rec = D.recv.find(x => x[0] === st.party);
+    const bal = rec ? rec[3] : 0;
+    parts.push(st.party + '：结算期 ' + fmtDate(st.start) + ' 起，销售 ' + fmtShort(st.sales) +
+      '、月均 ' + (st.avg/10000).toFixed(1) + '万，应收 ' + fmtShort(bal));
+  }
+  document.getElementById('recv-note').innerHTML =
+    '累计应收 <b style="color:#111827">' + fmtShort(total) + '</b>（全部历史净额 − 已付），其余客户 ' + fmtShort(total - ann) + '。<br>' +
+    '<span style="color:#92400e">年度结算</span>（集中退货为节点、不计退换率；排行只算往年、今年未结算不参与）：<br>' + parts.join('<br>');
+}
+
+function renderWarn(c){
+  const el = document.getElementById('warn'); const msgs = [];
+  if (c.sales > 0 && c.cost / c.sales > 0.9)
+    msgs.push('本期成本率 ' + pct(c.cost/c.sales) + '，进货接近或超过销售，若是备货期建议对照「近 12 个月」。');
+  if (c.margin !== null && c.margin < 0)
+    msgs.push('本期经营差额为负（' + fmtShort(c.profit) + '），不代表财务亏损，但需要看库存和后续销售。');
+  if (c.rateX !== null && c.rateX > OVERALL_RATE_X + 0.08)
+    msgs.push('退换率 ' + pct(c.rateX) + '，高于历史平均 ' + pct(OVERALL_RATE_X) + '（均不含年度结算客户），建议按客户 / 款号拆开查。');
+  if (msgs.length){ el.innerHTML = '⚠ ' + msgs.join('<br>⚠ '); el.style.display = 'block'; }
+  else el.style.display = 'none';
+}
+
+function applyPreset(kind){
+  const [f, t] = periodFor(kind);
+  state = {from:f, to:t, preset:kind};
+  document.getElementById('from').value = fmtDate(f);
+  document.getElementById('to').value = fmtDate(t);
+  document.querySelectorAll('.tab[data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === kind));
+  render();
+}
+
+let bound = false;
+function bind(){
+  if (bound) return;
+  bound = true;
+  document.querySelectorAll('.tab[data-p]').forEach(b => b.addEventListener('click', () => applyPreset(b.dataset.p)));
+  document.getElementById('apply').addEventListener('click', () => {
+    const f = document.getElementById('from').value, t = document.getElementById('to').value;
+    if (!f || !t) return;
+    let a = parseInt(f.replace(/-/g,''),10), b = parseInt(t.replace(/-/g,''),10);
+    if (a > b){ const x = a; a = b; b = x; }
+    state = {from:a, to:b, preset:'custom'};
+    document.querySelectorAll('.tab[data-p]').forEach(x => x.classList.remove('on'));
+    render();
+  });
+  const more = document.getElementById('model-more');
+  more.addEventListener('click', () => {
+    const open = more.classList.toggle('open');
+    document.querySelectorAll('#top-model tr.more').forEach(tr => tr.classList.toggle('hide', !open));
+    const n = document.querySelectorAll('#top-model tr.more').length;
+    more.textContent = open ? '收起 ▲' : ('展开全部 ' + (n + 10) + ' 款 ▼');
+  });
+}
+
+function updateMeta(){
+  document.getElementById('meta').innerHTML = '数据截止 <b>' + fmtDate(D.meta.maxDate) + '</b> · 销售明细 ' +
+    D.meta.salesRows.toLocaleString('zh-CN') + ' 行 · 进货明细 ' + D.meta.buyRows.toLocaleString('zh-CN') + ' 行';
+  var foot = document.getElementById('foot');
+  if (foot) foot.innerHTML = '数据范围：' + fmtDate(D.meta.minDate) + ' ~ ' + fmtDate(D.meta.maxDate) + '。';
+}
+
+function showEmpty(msg){
+  const box = document.getElementById('chart');
+  if (box) box.innerHTML = '<div style="padding:26px;color:#9ca3af;font-size:13px">' +
+    (msg || '还没有数据，点右上角「同步数据」上传两份 Excel。') + '</div>';
+}
+
+function startUI(){
+  updateMeta();
+  const f = document.getElementById('from'), t = document.getElementById('to');
+  f.min = t.min = fmtDate(D.meta.minDate); f.max = t.max = fmtDate(D.meta.maxDate);
+  bind();
+  applyPreset((state && state.preset && state.preset !== 'custom') ? state.preset : 'm1');
+}
+
+function init(){
+  setData({"parties":[],"models":[],"suppliers":[],"sales":[],"buys":[],"recv":[],"settlement":[],"meta":{"maxDate":0,"minDate":0,"salesRows":0,"buyRows":0,"annual":["阮可友","郭振海"]}});
+  if (!D.meta || !D.meta.maxDate){ showEmpty(); return; }
+  startUI();
+}
+init();
+</script>
+<div class="modal" id="sync-modal">
+  <div class="mbox">
+    <h3>同步数据</h3>
+    <p>两种情况，选一个：</p>
+    <button id="m-local" class="primary"><b>重读本机 Excel</b><span>这台电脑上的表格已经改好，点这个直接重读</span></button>
+    <button id="m-upload"><b>上传最新 Excel</b><span>在别的电脑改的，把两份 xlsx 传上去，所有设备一起更新</span></button>
+    <button id="m-cancel" class="ghost">取消</button>
+  </div>
+</div>
+<script>
+/* ================= 数据同步（浏览器内解析 xlsx，不依赖服务器） ================= */
+(function(){
+  var SKIP = ['总账','模板','结算表模板','数据看板','销售走势图','爆款数据','WPSReserved_CellImgList'];
+  function u8str(u8){ return new TextDecoder('utf-8').decode(u8); }
+  function xdoc(u8){ return new DOMParser().parseFromString(u8str(u8), 'application/xml'); }
+  function txt(v){ return v === null || v === undefined ? '' : String(v).trim(); }
+  function num(v){ if (typeof v === 'number') return v; var s = txt(v).replace(/[,¥￥\s]/g,''); if (!s) return null; var n = parseFloat(s); return isNaN(n) ? null : n; }
+
+  async function unzip(buf){
+    var dv = new DataView(buf), u8 = new Uint8Array(buf), eocd = -1, i;
+    for (i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--){
+      if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('不是有效的 xlsx 文件');
+    var n = dv.getUint16(eocd + 10, true), off = dv.getUint32(eocd + 16, true), out = {};
+    for (var k = 0; k < n; k++){
+      if (dv.getUint32(off, true) !== 0x02014b50) break;
+      var method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true);
+      var nlen = dv.getUint16(off + 28, true), elen = dv.getUint16(off + 30, true), clen = dv.getUint16(off + 32, true);
+      var lho = dv.getUint32(off + 42, true);
+      out[u8str(u8.subarray(off + 46, off + 46 + nlen))] = {method: method, csize: csize, lho: lho};
+      off += 46 + nlen + elen + clen;
+    }
+    return out;
+  }
+
+  async function entry(buf, e){
+    var dv = new DataView(buf), u8 = new Uint8Array(buf);
+    var nlen = dv.getUint16(e.lho + 26, true), elen = dv.getUint16(e.lho + 28, true);
+    var start = e.lho + 30 + nlen + elen;
+    var comp = u8.subarray(start, start + e.csize);
+    if (e.method === 0) return comp;
+    if (typeof DecompressionStream === 'undefined') throw new Error('浏览器不支持解压，请用 Edge 或 Chrome 打开');
+    var ds = new DecompressionStream('deflate-raw');
+    return new Uint8Array(await new Response(new Blob([comp]).stream().pipeThrough(ds)).arrayBuffer());
+  }
+
+  function colIdx(ref){
+    var s = String(ref).replace(/[0-9]/g, ''), n = 0;
+    for (var i = 0; i < s.length; i++) n = n * 26 + (s.charCodeAt(i) - 64);
+    return n - 1;
+  }
+
+  function sheetRows(doc, ss){
+    var rows = [], rowEls = doc.getElementsByTagName('row');
+    for (var i = 0; i < rowEls.length; i++){
+      var re = rowEls[i], ri = parseInt(re.getAttribute('r'), 10) - 1;
+      if (isNaN(ri) || ri < 0) continue;
+      var arr = rows[ri] || (rows[ri] = []);
+      var cells = re.getElementsByTagName('c');
+      for (var j = 0; j < cells.length; j++){
+        var c = cells[j], ci = colIdx(c.getAttribute('r') || '');
+        if (ci < 0) continue;
+        var t = c.getAttribute('t'), v = null, vv = c.getElementsByTagName('v')[0];
+        if (t === 's'){ v = vv ? ss[+vv.textContent] : null; }
+        else if (t === 'inlineStr'){ v = Array.prototype.map.call(c.getElementsByTagName('t'), function(x){ return x.textContent; }).join(''); }
+        else if (t === 'str'){ v = vv ? vv.textContent : null; }
+        else if (vv){ var nn = Number(vv.textContent); v = isNaN(nn) ? vv.textContent : nn; }
+        if (v !== null && v !== undefined && v !== '') arr[ci] = v;
+      }
+    }
+    for (var k = 0; k < rows.length; k++) if (!rows[k]) rows[k] = [];
+    return rows;
+  }
+
+  async function parseWorkbook(file){
+    var buf = await file.arrayBuffer(), ents = await unzip(buf);
+    var wbDoc = xdoc(await entry(buf, ents['xl/workbook.xml']));
+    var relDoc = ents['xl/_rels/workbook.xml.rels'] ? xdoc(await entry(buf, ents['xl/_rels/workbook.xml.rels'])) : null;
+    var ss = ents['xl/sharedStrings.xml'] ? Array.prototype.map.call(xdoc(await entry(buf, ents['xl/sharedStrings.xml'])).getElementsByTagName('si'), function(si){
+      return Array.prototype.map.call(si.getElementsByTagName('t'), function(t){ return t.textContent; }).join('');
+    }) : [];
+    var rels = {};
+    if (relDoc) Array.prototype.forEach.call(relDoc.getElementsByTagName('Relationship'), function(r){ rels[r.getAttribute('Id')] = r.getAttribute('Target'); });
+    var sheets = [], els = wbDoc.getElementsByTagName('sheet');
+    for (var i = 0; i < els.length; i++){
+      var s = els[i], target = rels[s.getAttribute('r:id')] || '';
+      if (target.charAt(0) === '/') target = target.slice(1); else if (target) target = 'xl/' + target;
+      if (!ents[target]) continue;
+      sheets.push({name: s.getAttribute('name'), rows: sheetRows(xdoc(await entry(buf, ents[target])), ss)});
+    }
+    return {sheets: sheets};
+  }
+
+  function dat(v){
+    if (typeof v === 'number' && v >= 20000 && v <= 60000){
+      var d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
+      return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+    }
+    var s = txt(v); if (!s) return null;
+    var m = s.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+    return m ? (+m[1]) * 10000 + (+m[2]) * 100 + (+m[3]) : null;
+  }
+  function ymd(n){ return {y: Math.floor(n / 10000), m: Math.floor(n / 100) % 100, d: n % 100}; }
+  function dayNo(n){ var t = ymd(n); return Math.floor(Date.UTC(t.y, t.m - 1, t.d) / 86400000); }
+  function addDay(n, k){ var d = new Date((dayNo(n) + k) * 86400000); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); }
+
+  function extract(wb, kind){
+    var rows = [], par = [];
+    wb.sheets.forEach(function(sh){
+      if (SKIP.indexOf(sh.name) >= 0) return;
+      var R = sh.rows, hdr = -1, i;
+      for (i = 0; i < Math.min(R.length, 90); i++){
+        var row = R[i] || [];
+        if (txt(row[0]) === '序号' && txt(row[1]) === '日期'){ hdr = i; break; }
+      }
+      if (hdr < 0) return;
+      var party = txt((R[2] || [])[1]) || sh.name, paid = 0;
+      for (var p = 6; p < hdr; p++){ var a = num((R[p] || [])[1]); if (a != null) paid += a; }
+      par.push({name: party, paid: paid});
+      var blank = 0;
+      for (var r = hdr + 1; r < R.length; r++){
+        var rw = R[r] || [];
+        var d = dat(rw[1]), model = txt(rw[2]);
+        var qty = num(rw[kind === 'sales' ? 5 : 4]);
+        var price = num(rw[kind === 'sales' ? 6 : 5]);
+        var amt = num(rw[kind === 'sales' ? 7 : 6]);
+        var note = txt(rw[kind === 'sales' ? 8 : 7]);
+        if (d == null && !model && qty == null && amt == null){ blank++; if (blank > 60) break; continue; }
+        blank = 0;
+        if (d == null) continue;
+        if (amt == null && qty != null && price != null) amt = qty * price;
+        rows.push({party: party, date: d, model: model || null, qty: qty || 0, amount: amt || 0, sign: /退货|退回/.test(note) ? -1 : 1});
+      }
+    });
+    return {rows: rows, par: par};
+  }
+
+  function buildD(sw, bw){
+    var sk = extract(sw, 'sales'), bk = extract(bw, 'buy');
+    var parties = Array.from(new Set(sk.rows.map(function(r){ return r.party; }))).sort();
+    var models = Array.from(new Set(sk.rows.map(function(r){ return r.model; }).filter(Boolean))).sort();
+    var sups = Array.from(new Set(bk.rows.map(function(r){ return r.party; }))).sort();
+    var pmap = {}, mmap = {}, smap = {};
+    parties.forEach(function(p, i){ pmap[p] = i; });
+    models.forEach(function(m, i){ mmap[m] = i; });
+    sups.forEach(function(s, i){ smap[s] = i; });
+    var sales = sk.rows.map(function(r){ return [r.date, pmap[r.party], r.model && mmap[r.model] != null ? mmap[r.model] : -1, r.qty, Math.round(r.amount), r.sign]; });
+    var buys = bk.rows.map(function(r){ return [r.date, smap[r.party], r.qty, Math.round(r.amount), r.sign]; });
+    var maxDate = 0, minDate = 99999999;
+    sales.concat(buys).forEach(function(r){ if (r[0] > maxDate) maxDate = r[0]; if (r[0] < minDate) minDate = r[0]; });
+    var net = {}, paid = {};
+    sales.forEach(function(r){ net[r[1]] = (net[r[1]] || 0) + r[4] * r[5]; });
+    sk.par.forEach(function(p){ paid[p.name] = (paid[p.name] || 0) + p.paid; });
+    var recv = parties.map(function(p, i){
+      var n = Math.round(net[i] || 0), q = Math.round(paid[p] || 0);
+      return [p, n, q, n - q];
+    });
+    var settlement = [];
+    ['阮可友', '郭振海'].forEach(function(name){
+      var idx = pmap[name]; if (idx == null) return;
+      var byDate = {};
+      sales.forEach(function(r){ if (r[1] === idx && r[5] < 0) byDate[r[0]] = (byDate[r[0]] || 0) + r[4]; });
+      var dates = Object.keys(byDate).map(Number).sort(function(a, b){ return a - b; });
+      var cl = [], cur = null;
+      dates.forEach(function(d){
+        if (!cur || dayNo(d) - dayNo(cur.end) > 15){ if (cur && cur.sum >= 50000) cl.push(cur); cur = {end: d, sum: byDate[d]}; }
+        else { cur.end = d; cur.sum += byDate[d]; }
+      });
+      if (cur && cur.sum >= 50000) cl.push(cur);
+      if (!cl.length) return;
+      var end = cl[cl.length - 1].end, start = addDay(end, 1), after = 0;
+      sales.forEach(function(r){ if (r[1] === idx && r[0] >= start) after += r[4] * r[5]; });
+      var months = Math.max((dayNo(maxDate) - dayNo(start)) / 30.44, 0.1);
+      settlement.push({party: name, start: start, sales: Math.round(after), months: Math.round(months * 10) / 10, avg: Math.round(after / months), node: end});
+    });
+    return {parties: parties, models: models, suppliers: sups, sales: sales, buys: buys, recv: recv, settlement: settlement,
+            meta: {maxDate: maxDate, minDate: minDate, salesRows: sales.length, buyRows: buys.length, annual: ['阮可友', '郭振海']}};
+  }
+
+  window.__YP = {parseWorkbook: parseWorkbook, buildD: buildD, run: run};
+
+  var btn = document.getElementById('sync-btn');
+  var statusEl = document.getElementById('sync-status');
+  var input = document.createElement('input');
+  input.type = 'file'; input.accept = '.xlsx'; input.multiple = true; input.style.display = 'none';
+  document.body.appendChild(input);
+  var handles = null;
+
+  function setStatus(t){ statusEl.textContent = t; }
+  function busy(b){ btn.disabled = b; btn.textContent = b ? '同步中…' : '同步数据'; }
+
+  function saveLocal(d){
+    try{ localStorage.setItem('yp_data', JSON.stringify(d)); localStorage.setItem('yp_at', String(Date.now())); }catch(e){}
+  }
+  function loadLocal(){
+    try{ var s = localStorage.getItem('yp_data'); return s ? JSON.parse(s) : null; }catch(e){ return null; }
+  }
+
+  async function run(files){
+    try{
+      busy(true);
+      var list = Array.prototype.filter.call(files, function(f){ return /\.xlsx$/i.test(f.name) && f.size < 50 * 1024 * 1024; });
+      if (list.length < 2) throw new Error('请同时选择「出货表」和「进货表」两个 xlsx（价格表太大，不用选）');
+      var books = [], i;
+      for (i = 0; i < list.length; i++) books.push(await parseWorkbook(list[i]));
+      var sBook = null, bBook = null;
+      books.forEach(function(wb){
+        var gl = wb.sheets.filter(function(s){ return s.name === '总账'; })[0];
+        var title = gl ? txt((gl.rows[0] || [])[0]) : '';
+        if (/出货/.test(title)) sBook = wb; else if (/进货/.test(title)) bBook = wb;
+      });
+      if (!sBook || !bBook) throw new Error('没认出出货表 / 进货表，请直接选那两个 xlsx');
+      var data = buildD(sBook, bBook);
+      setData(data);
+      updateMeta();
+      var df = document.getElementById('from'), dt = document.getElementById('to');
+      if (df && dt){ df.min = dt.min = fmtDate(data.meta.minDate); df.max = dt.max = fmtDate(data.meta.maxDate); }
+      var preset = (state && state.preset && state.preset !== 'custom') ? state.preset : 'm1';
+      applyPreset(preset);
+      saveLocal(data);
+      setStatus('已同步 · 销售 ' + data.meta.salesRows.toLocaleString('zh-CN') + ' 行 · ' + new Date().toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'}));
+    } catch (e){
+      setStatus('同步失败：' + (e && e.message ? e.message : e));
+    } finally {
+      busy(false);
+    }
+  }
+
+  var HTTP = location.protocol.indexOf('http') === 0;
+  var CLOUD = /\.workers\.dev$/.test(location.hostname);
+  var GH = /\.github\.io$/.test(location.hostname);
+  var upInput = document.createElement('input');
+  upInput.type = 'file'; upInput.accept = '.xlsx'; upInput.multiple = true; upInput.style.display = 'none';
+  document.body.appendChild(upInput);
+
+  function pickOnce(el){
+    return new Promise(function(res){
+      el.onchange = function(){ var fs = Array.prototype.slice.call(el.files); el.value = ''; res(fs); };
+      el.click();
+    });
+  }
+  async function fetchData(){
+    var url = GH ? ('data.json?t=' + Date.now()) : 'api/data';
+    var r = await fetch(url, {cache: 'no-store'});
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('读取数据失败');
+    var p = await r.json();
+    return p && p.data ? p.data : p;
+  }
+  async function refreshFromServer(){
+    var d = await fetchData();
+    if (!d || !d.meta || !d.meta.maxDate){ showEmpty(); return false; }
+    setData(d); startUI();
+    return true;
+  }
+  function timeStr(ms){ return new Date(ms).toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'}); }
+
+  var modal = document.getElementById('sync-modal');
+  if (modal){
+    document.getElementById('m-cancel').addEventListener('click', function(){ modal.classList.remove('show'); });
+    modal.addEventListener('click', function(e){ if (e.target === modal) modal.classList.remove('show'); });
+  }
+
+  btn.addEventListener('click', async function(){
+    if (HTTP){ if (modal) modal.classList.add('show'); return; }
+    if (handles && handles.length){ run(handles); return; }
+    if (window.showOpenFilePicker){
+      try{
+        var picked = await window.showOpenFilePicker({multiple: true, types: [{description: 'Excel', accept: {'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx']}}]});
+        handles = [];
+        for (var i = 0; i < picked.length; i++) handles.push(await picked[i].getFile());
+        setStatus('正在读取 ' + handles.length + ' 个文件…');
+        run(handles);
+      }catch(e){ if (!e || e.name !== 'AbortError') setStatus('同步失败：' + (e && e.message ? e.message : e)); }
+      return;
+    }
+    input.click();
+  });
+  input.addEventListener('change', function(){ var fs = Array.prototype.slice.call(input.files); input.value = ''; if (fs.length) run(fs); });
+
+  var mLocal = document.getElementById('m-local');
+  var mUpload = document.getElementById('m-upload');
+
+  async function cloudUpload(){
+    var files = [];
+    try{
+      if (window.showOpenFilePicker){
+        var picked = await window.showOpenFilePicker({multiple: true, types: [{description: 'Excel', accept: {'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx']}}]});
+        for (var i = 0; i < picked.length; i++) files.push(await picked[i].getFile());
+      } else {
+        files = await pickOnce(upInput);
+      }
+    }catch(e){ if (e && e.name === 'AbortError') return; setStatus('上传失败：' + e.message); return; }
+    if (!files.length) return;
+    var key = localStorage.getItem('yp_key');
+    if (!key){ key = prompt('请输入更新口令（第一次上传时自己设的那个）'); if (!key) return; }
+    busy(true);
+    try{
+      var books = [], i;
+      for (i = 0; i < files.length; i++) books.push(await parseWorkbook(files[i]));
+      var sBook = null, bBook = null;
+      books.forEach(function(wb){
+        var gl = wb.sheets.filter(function(s){ return s.name === '总账'; })[0];
+        var title = gl ? txt((gl.rows[0] || [])[0]) : '';
+        if (/出货/.test(title)) sBook = wb; else if (/进货/.test(title)) bBook = wb;
+      });
+      if (!sBook || !bBook) throw new Error('请同时选择出货表和进货表');
+      var data = buildD(sBook, bBook);
+      var r = await fetch('api/save', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Write-Key': key}, body: JSON.stringify({data: data})});
+      if (r.status === 401){ localStorage.removeItem('yp_key'); throw new Error('口令不对，请重新输入'); }
+      var js = await r.json().catch(function(){ return {}; });
+      if (!r.ok) throw new Error(js.error || '保存失败');
+      localStorage.setItem('yp_key', key);
+      await refreshFromServer();
+      setStatus('已上传并更新 · ' + timeStr(Date.now()));
+    }catch(e){ setStatus('上传失败：' + (e && e.message ? e.message : e)); }
+    busy(false);
+  }
+
+  function b64utf8(s){
+    var bytes = new TextEncoder().encode(s), bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  async function chooseFiles(){
+    if (window.showOpenFilePicker){
+      var picked = await window.showOpenFilePicker({multiple: true, types: [{description: 'Excel', accept: {'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx']}}]});
+      var fs = [];
+      for (var i = 0; i < picked.length; i++) fs.push(await picked[i].getFile());
+      return fs;
+    }
+    return await pickOnce(upInput);
+  }
+
+  async function ghUpload(){
+    var files = [];
+    try{ files = await chooseFiles(); }
+    catch(e){ if (e && e.name === 'AbortError') return; setStatus('上传失败：' + e.message); return; }
+    if (!files.length) return;
+    var token = localStorage.getItem('gh_token');
+    if (!token){ token = prompt('请输入 GitHub 令牌（github_pat_ 开头，只需一次）'); if (!token) return; }
+    busy(true);
+    try{
+      var books = [], i;
+      for (i = 0; i < files.length; i++) books.push(await parseWorkbook(files[i]));
+      var sBook = null, bBook = null;
+      books.forEach(function(wb){
+        var gl = wb.sheets.filter(function(s){ return s.name === '总账'; })[0];
+        var title = gl ? txt((gl.rows[0] || [])[0]) : '';
+        if (/出货/.test(title)) sBook = wb; else if (/进货/.test(title)) bBook = wb;
+      });
+      if (!sBook || !bBook) throw new Error('请同时选择出货表和进货表');
+      var data = buildD(sBook, bBook);
+      var owner = location.hostname.split('.')[0];
+      var repo = location.pathname.split('/').filter(Boolean)[0];
+      if (!repo) throw new Error('找不到仓库名');
+      var api = 'https://api.github.com/repos/' + owner + '/' + repo + '/contents/data.json';
+      var headers = {'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json'};
+      var g = await fetch(api, {headers: headers, cache: 'no-store'});
+      var sha = null;
+      if (g.ok){ sha = (await g.json()).sha; }
+      else if (g.status !== 404){ throw new Error('读取仓库失败：' + g.status); }
+      var body = {message: 'update data ' + new Date().toISOString(), content: b64utf8(JSON.stringify({data: data})), branch: 'main'};
+      if (sha) body.sha = sha;
+      var r = await fetch(api, {method: 'PUT', headers: Object.assign({'Content-Type': 'application/json'}, headers), body: JSON.stringify(body)});
+      if (r.status === 401 || r.status === 403){ localStorage.removeItem('gh_token'); throw new Error('令牌无效或没有写权限'); }
+      if (!r.ok){ var ej = await r.json().catch(function(){ return {}; }); throw new Error(ej.message || ('提交失败 ' + r.status)); }
+      localStorage.setItem('gh_token', token);
+      setStatus('已提交，GitHub 正在发布，约 1 分钟后生效…');
+      await new Promise(function(res){ setTimeout(res, 2500); });
+      await refreshFromServer();
+      setStatus('已上传并更新 · ' + timeStr(Date.now()));
+    }catch(e){ setStatus('上传失败：' + (e && e.message ? e.message : e)); }
+    busy(false);
+  }
+
+  if (HTTP){
+    if (GH){
+      CLOUD = true;
+      if (mLocal) mLocal.style.display = 'none';
+    } else {
+      fetch('api/status', {cache: 'no-store'}).then(function(r){ return r.json(); }).then(function(s){
+        if (s && s.mode === 'cloud'){ CLOUD = true; if (mLocal) mLocal.style.display = 'none'; }
+      }).catch(function(){});
+    }
+
+    if (mLocal) mLocal.addEventListener('click', async function(){
+      modal.classList.remove('show');
+      busy(true);
+      try{
+        var r = await fetch('api/sync', {method: 'POST'});
+        var js = await r.json();
+        if (!r.ok) throw new Error(js.error || '同步失败');
+        await refreshFromServer();
+        setStatus('已重读本机 Excel · ' + timeStr(Date.now()));
+      }catch(e){ setStatus('同步失败：' + (e && e.message ? e.message : e)); }
+      busy(false);
+    });
+    if (mUpload) mUpload.addEventListener('click', async function(){
+      if (modal) modal.classList.remove('show');
+      if (GH){ ghUpload(); return; }
+      if (CLOUD){ cloudUpload(); return; }
+      var files = [];
+      try{
+        if (window.showOpenFilePicker){
+          var picked = await window.showOpenFilePicker({multiple: true, types: [{description: 'Excel', accept: {'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx']}}]});
+          for (var i = 0; i < picked.length; i++) files.push(await picked[i].getFile());
+        } else {
+          files = await pickOnce(upInput);
+        }
+      }catch(e){ if (e && e.name === 'AbortError') return; setStatus('上传失败：' + e.message); return; }
+      if (!files.length) return;
+      busy(true);
+      try{
+        for (var j = 0; j < files.length; j++){
+          var f = files[j];
+          var r = await fetch('api/upload?t=' + Date.now(), {method: 'POST', headers: {'X-Filename': encodeURIComponent(f.name)}, body: f});
+          var js = await r.json().catch(function(){ return {}; });
+          if (!r.ok) throw new Error(js.error || ('上传失败 ' + r.status));
+        }
+        await refreshFromServer();
+        setStatus('已上传最新 Excel · ' + timeStr(Date.now()));
+      }catch(e){ setStatus('上传失败：' + (e && e.message ? e.message : e)); }
+      busy(false);
+    });
+  } else {
+    document.addEventListener('dragover', function(e){ e.preventDefault(); });
+    document.addEventListener('drop', function(e){ e.preventDefault(); var fs = Array.prototype.slice.call(e.dataTransfer.files); if (fs.length) run(fs); });
+    var cached = loadLocal();
+    if (cached && cached.meta && cached.meta.maxDate){
+      try{
+        setData(cached); startUI();
+        var at = localStorage.getItem('yp_at');
+        setStatus('已加载上次同步数据' + (at ? ' · ' + new Date(+at).toLocaleString('zh-CN', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'}) : ''));
+      }catch(e){}
+    }
+  }
+
+  if (HTTP){
+    if (GH){
+      refreshFromServer().then(function(ok){
+        if (ok) setStatus('数据来自 GitHub · 点「同步数据」可更新');
+        else setStatus('还没有数据，点「同步数据」上传');
+      }).catch(function(e){ setStatus('读取数据失败：' + (e && e.message ? e.message : e)); });
+    } else {
+    var lastBuilt = 0;
+    refreshFromServer().then(function(){ return fetch('api/status', {cache: 'no-store'}); }).then(function(r){ return r.json(); }).then(function(s){
+      if (s && s.builtAt){ lastBuilt = s.builtAt; setStatus((CLOUD ? '云端数据' : '服务器数据') + ' · 更新于 ' + timeStr(s.builtAt)); }
+      else setStatus('还没有数据，点「同步数据」上传');
+    }).catch(function(e){ setStatus('读取数据失败：' + (e && e.message ? e.message : e)); });
+    setInterval(async function(){
+      try{
+        var r = await fetch('api/status', {cache: 'no-store'});
+        var s = await r.json();
+        if (s && s.builtAt && s.builtAt !== lastBuilt){
+          lastBuilt = s.builtAt;
+          await refreshFromServer();
+          setStatus('数据已更新 · ' + timeStr(s.builtAt));
+        }
+      }catch(e){}
+    }, 20000);
+    }
+  }
+})();
+</script>
+</body>
+</html>
