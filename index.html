@@ -74,7 +74,10 @@
   .bars{display:flex;align-items:flex-end;gap:3px;height:150px}
   .bar{width:13px;border-radius:3px 3px 0 0;min-height:1px}
   .bar.s{background:var(--brand)} .bar.c{background:#aab3c0}
+  .chartinfo{margin-top:10px;padding-top:8px;border-top:1px dashed #eceef1;font-size:12px;color:#6b7280;line-height:1.7;min-height:18px}
+  .chartinfo b{color:#111827}
   .m .lbl{font-size:10px;color:var(--muted);white-space:nowrap}
+  .m .val{font-size:10px;color:#6b7280;height:14px;line-height:14px;white-space:nowrap;text-align:center}
   .m .mg{font-size:10px;font-variant-numeric:tabular-nums}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media(max-width:860px){.two{grid-template-columns:1fr}}
@@ -176,7 +179,7 @@
   </div>
 
   <div class="sec-title"><h2>月度走势</h2><span class="hint">红柱=销售额，灰柱=成本；按月看时下标注毛利率，* 为未过完</span></div>
-  <div class="card"><div class="chart" id="chart"></div></div>
+  <div class="card"><div class="chart" id="chart"></div><div class="chartinfo" id="chart-info"></div></div>
 
   <div class="sec-title"><h2>同期对照</h2><span class="hint">同样的口径，换个时间看</span></div>
   <div class="card"><div class="twrap"><table id="cmp"></table></div></div>
@@ -247,21 +250,24 @@ function series(from, to){
     for (let d = dayNum(from); d <= dayNum(to); d++){
       const dt = new Date(d * 86400000);
       const key = toInt(dt.getUTCFullYear(), dt.getUTCMonth()+1, dt.getUTCDate());
-      map.set(key, {label: pad(dt.getUTCMonth()+1) + '/' + pad(dt.getUTCDate()), s:0, c:0});
+      map.set(key, {label: pad(dt.getUTCMonth()+1) + '/' + pad(dt.getUTCDate()),
+                    full: dt.getUTCFullYear() + '-' + pad(dt.getUTCMonth()+1) + '-' + pad(dt.getUTCDate()),
+                    s:0, c:0, q:0});
     }
   } else {
     for (let d = dayNum(from); d <= dayNum(to); d += 1){
       const dt = new Date(d * 86400000);
       const y = dt.getUTCFullYear(), mo = dt.getUTCMonth()+1;
       const key = y*100 + mo;
-      if (!map.has(key)) map.set(key, {y, m:mo, label: String(y).slice(2) + '/' + pad(mo), s:0, c:0});
+      if (!map.has(key)) map.set(key, {y, m:mo, label: String(y).slice(2) + '/' + pad(mo),
+                                       full: y + '年' + mo + '月', s:0, c:0, q:0});
     }
   }
   const keyOf = r => daily ? r[0] : (ymd(r[0]).y*100 + ymd(r[0]).m);
   for (const r of S){
     if (r[0] < from || r[0] > to) continue;
     const k = keyOf(r);
-    if (map.has(k)) map.get(k).s += r[4]*r[5];
+    if (map.has(k)) { const o = map.get(k); o.s += r[4]*r[5]; o.q += r[3]*r[5]; }
   }
   for (const r of B){
     if (r[0] < from || r[0] > to) continue;
@@ -374,15 +380,19 @@ function render(){
   renderChart(c); renderCompare(); renderTopCust(c); renderTopModel(c); renderRecvNote(); renderWarn(c);
 }
 
+let lastSeries = [];
 function renderChart(c){
   const res = series(state.from, state.to);
   const ms = res.items;
   const box = document.getElementById('chart');
-  if (!ms.length){ box.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:20px">当前区间没有数据</div>'; return; }
+  const info = document.getElementById('chart-info');
+  lastSeries = ms;
+  if (!ms.length){ box.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:20px">当前区间没有数据</div>'; if (info) info.textContent = ''; return; }
   const maxD = ymd(D.meta.maxDate);
   box.className = 'chart' + (ms.length <= 31 ? ' fit' : '');
   const max = Math.max(...ms.map(o => Math.max(o.s, o.c)), 1);
   const step = res.daily ? (window.innerWidth < 640 ? 4 : 2) : 1;
+  const showVal = !res.daily && ms.length <= 12 && window.innerWidth >= 700;
   box.innerHTML = ms.map((o, i) => {
     const hs = Math.max(1, Math.round(Math.abs(o.s) / max * 150));
     const hc = Math.max(1, Math.round(o.c / max * 150));
@@ -391,12 +401,19 @@ function renderChart(c){
     const partial = (!res.daily && o.y === maxD.y && o.m === maxD.m) ? '*' : '';
     const txt = res.daily ? '' : (m === null ? '—' : (m < 0 ? '亏' : (m*100).toFixed(0) + '%'));
     const label = res.daily ? (i % step === 0 ? o.label : '') : (o.label + partial);
-    return '<div class="m" title="销售 ' + fmtShort(o.s) + ' / 成本 ' + fmtShort(o.c) + '">' +
+    const val = showVal ? ('<div class="val">' + fmtShort(o.s) + '</div>') : '';
+    return '<div class="m" data-i="' + i + '" title="' + o.full + ' 销售 ' + fmtShort(o.s) + ' / 成本 ' + fmtShort(o.c) + '">' +
+      val +
       '<div class="bars"><div class="bar s" style="height:' + hs + 'px"></div>' +
       '<div class="bar c" style="height:' + hc + 'px"></div></div>' +
       '<div class="mg" style="color:' + color + '">' + txt + '</div>' +
       '<div class="lbl">' + label + '</div></div>';
   }).join('');
+  if (info){
+    const peak = ms.reduce((a, b) => (b.s > a.s ? b : a), ms[0]);
+    info.innerHTML = '红=销售额 · 灰=成本　最高销售：<b>' + peak.full + ' ' + fmtShort(peak.s) +
+      '</b>　点柱子看明细';
+  }
 }
 
 function currentFY(){
@@ -541,6 +558,17 @@ function bind(){
     document.querySelectorAll('#top-model tr.more').forEach(tr => tr.classList.toggle('hide', !open));
     const n = document.querySelectorAll('#top-model tr.more').length;
     more.textContent = open ? '收起 ▲' : ('展开全部 ' + (n + 10) + ' 款 ▼');
+  });
+  const chartEl = document.getElementById('chart');
+  if (chartEl) chartEl.addEventListener('click', function(e){
+    const el = e.target.closest ? e.target.closest('.m') : null;
+    if (!el) return;
+    const o = lastSeries[+el.dataset.i];
+    if (!o) return;
+    const profit = o.s - o.c;
+    const margin = o.s > 0 ? (profit / o.s * 100).toFixed(1) + '%' : '—';
+    document.getElementById('chart-info').innerHTML = '<b>' + o.full + '</b>　销售 ' + fmtShort(o.s) +
+      '　成本 ' + fmtShort(o.c) + '　利润 ' + fmtShort(profit) + '　毛利率 ' + margin + '　件数 ' + Math.round(o.q);
   });
 }
 
