@@ -137,7 +137,7 @@
     #top-model th:nth-child(4),#top-model td:nth-child(4){display:none}
     #annual th:nth-child(5),#annual td:nth-child(5){display:none}
     #annual th,#annual td{font-size:11.5px}
-    #ar-table th:nth-child(2),#ar-table td:nth-child(2){display:none}
+
     th,td{padding:8px 5px;font-size:12px}
     .note{font-size:11.5px;line-height:1.85}
   }
@@ -215,7 +215,7 @@
 
   <div class="warnbar" id="warn" style="display:none"></div>
 
-  <div class="sec-title"><h2>客户应收账款</h2><span class="hint" id="ar-hint">所选时间范围内，按客户列出：期初 + 本期销售 − 本期回款 = 期末</span></div>
+  <div class="sec-title"><h2>客户应收账款</h2><span class="hint" id="ar-hint">所选时间范围内，每个客户的本期应收（销售额）和实收（回款），按应收降序</span></div>
   <div class="card">
     <div class="twrap"><table id="ar-table"></table></div>
     <div class="chartinfo" id="ar-info"></div>
@@ -229,7 +229,7 @@
     4. 退换率 ＝ 退货 ÷ 发货，<b>不含阮可友、郭振海</b>；这两人按年度结算：出现集中退货（15 天内累计 ≥5 万）即结算末位点，再往前找上一次集中退货为起点，这段期间的销售额才算有效。<br>
     5. 客单价 ＝ 销售额 ÷ 件数（每件价）；括号里附每单件数和单数（同一客户同一天算一单）。<br>
     6. 累计应收 ＝ 全部历史净销售额 − 已付款，<b>不随上方时间变化</b>；客户 TOP10 和热销款 TOP30 则完全跟随上方时间。<br>
-    7. 客户应收 ＝ 该客户累计净销售额 − 累计回款；期初是所选时间范围开始前的余额，期末＝期初 ＋ 本期销售 − 本期回款。回款按<b>实际支付日期</b>归期，没有实际日期时用应付日期。<br>
+    7. 本期应收 ＝ 所选时间范围内的净销售额；实收 ＝ 时间范围内的回款（按<b>实际支付日期</b>，没有则用应付日期）；年度结算客户当月没有结算的留空。<br>
     <span id="foot"></span>
   </div>
 </div>
@@ -606,42 +606,32 @@ function renderRecvNote(){
 }
 
 function renderAR(){
-  const from = state.from, to = state.to;
-  const n = P.length;
-  const open = new Array(n).fill(0), sales = new Array(n).fill(0), pays = new Array(n).fill(0);
-  for (const r of S){
-    const i = r[1];
-    if (r[0] < from) open[i] += r[4]*r[5];
-    else if (r[0] <= to) sales[i] += r[4]*r[5];
-  }
-  for (const p of (D.payments || [])){
-    const i = p[1];
-    if (p[0] < from) open[i] -= p[2];
-    else if (p[0] <= to) pays[i] += p[2];
-  }
+  const from = state.from, to = state.to, n = P.length;
+  const sales = new Array(n).fill(0), pays = new Array(n).fill(0);
+  for (const r of S){ if (r[0] >= from && r[0] <= to) sales[r[1]] += r[4]*r[5]; }
+  for (const p of (D.payments || [])){ if (p[0] >= from && p[0] <= to) pays[p[1]] += p[2]; }
   const rows = [];
   for (let i = 0; i < n; i++){
-    const bal = open[i] + sales[i] - pays[i];
-    if (Math.abs(open[i]) < 1 && Math.abs(sales[i]) < 1 && Math.abs(pays[i]) < 1 && Math.abs(bal) < 1) continue;
-    rows.push({name: P[i], open: open[i], sales: sales[i], pays: pays[i], bal: bal, annual: ANNUAL.has(P[i])});
+    const isAnn = ANNUAL.has(P[i]);
+    const active = Math.abs(sales[i]) >= 1 || Math.abs(pays[i]) >= 1;
+    if (!active && !isAnn) continue;
+    rows.push({name: P[i], annual: isAnn,
+               s: (isAnn && Math.abs(sales[i]) < 1) ? null : sales[i],
+               p: (isAnn && Math.abs(pays[i]) < 1) ? null : pays[i]});
   }
-  rows.sort((a, b) => b.bal - a.bal);
-  let html = '<thead><tr><th>客户</th><th>期初应收</th><th>本期销售</th><th>本期回款</th><th>期末应收</th></tr></thead><tbody>';
-  let so = 0, ss = 0, sp = 0, sb = 0;
+  rows.sort((a, b) => (b.s || 0) - (a.s || 0) || (b.p || 0) - (a.p || 0));
+  let html = '<thead><tr><th>客户</th><th>本期应收</th><th>实收</th></tr></thead><tbody>';
+  let ss = 0, sp = 0;
   rows.forEach(r => {
-    so += r.open; ss += r.sales; sp += r.pays; sb += r.bal;
+    ss += r.s || 0; sp += r.p || 0;
     html += '<tr><td>' + r.name + (r.annual ? '<span class="badge">年度结算</span>' : '') + '</td>' +
-      '<td>' + fmtShort(r.open) + '</td>' +
-      '<td>' + fmtShort(r.sales) + '</td>' +
-      '<td>' + fmtShort(r.pays) + '</td>' +
-      '<td style="font-weight:600;color:' + (r.bal > 0 ? '#9f1239' : '#0f766e') + '">' + fmtShort(r.bal) + '</td></tr>';
+      '<td>' + (r.s === null ? '' : fmtShort(r.s)) + '</td>' +
+      '<td>' + (r.p === null ? '' : fmtShort(r.p)) + '</td></tr>';
   });
-  html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtShort(so) + '</td><td>' + fmtShort(ss) + '</td>' +
-    '<td>' + fmtShort(sp) + '</td><td>' + fmtShort(sb) + '</td></tr></tbody>';
+  html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtShort(ss) + '</td><td>' + fmtShort(sp) + '</td></tr></tbody>';
   document.getElementById('ar-table').innerHTML = html;
-  document.getElementById('ar-info').innerHTML = '期初合计 <b>' + fmtShort(so) + '</b>　本期销售 <b>' + fmtShort(ss) +
-    '</b>　本期回款 <b>' + fmtShort(sp) + '</b>　期末合计 <b>' + fmtShort(sb) +
-    '</b>　按所选时间范围统计；回款按实际支付日期归类';
+  document.getElementById('ar-info').innerHTML = '本期应收 <b>' + fmtShort(ss) + '</b>　实收 <b>' + fmtShort(sp) +
+    '</b>　差额 <b>' + fmtShort(ss - sp) + '</b>　按所选时间范围统计，回款按实际支付日期';
 }
 
 function renderWarn(c){
