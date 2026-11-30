@@ -205,13 +205,16 @@
   <div class="card"><div class="twrap"><table id="cmp"></table></div></div>
 
   <div class="two" style="margin-top:18px">
-    <div><div class="sec-title"><h2>客户 TOP10<span id="cust-period" class="ptag"></span></h2><span class="hint">按销售额</span></div>
+    <div><div class="sec-title"><h2>客户销量 TOP10<span id="cust-period" class="ptag"></span></h2><span class="hint">按销售件数</span></div>
       <div class="card"><div class="rank" id="top-cust"></div>
         <div class="sub" id="recv-note" style="margin-top:14px;line-height:1.8"></div></div></div>
     <div><div class="sec-title"><h2>热销款 TOP30</h2><span class="hint">按销售件数，默认展开前 10</span></div>
       <div class="card"><div class="twrap"><table id="top-model"></table></div>
         <button class="morebtn" id="model-more">展开全部 30 款 ▼</button></div></div>
   </div>
+
+  <div class="sec-title"><h2>客户退货率 TOP10</h2><span class="hint">退货额 ÷ 发货额；仅统计发货额 ≥ 1,000 的客户，不含年度结算客户；含往年订单退货时可能超 100%</span></div>
+  <div class="card"><div class="twrap"><table id="top-return"></table></div></div>
 
   <div class="warnbar" id="warn" style="display:none"></div>
 
@@ -231,6 +234,7 @@
     6. 累计应收 ＝ 全部历史净销售额 − 已付款，<b>不随上方时间变化</b>；客户 TOP10 和热销款 TOP30 则完全跟随上方时间。<br>
     7. 本期应收 ＝ 所选时间范围内的净销售额；实收 ＝ 时间范围内的回款（按表格<b>前面的日期</b>归类，不看实际支付日期）。<br>
     8. <b>阮可友、郭振海</b>只在按年维度（今年/去年/近12月/全部）计入各项指标；按月维度（近1月/近3月/近半年）全部剔除。成本始终为全厂进货，所以月度利润仅供参考。<br>
+    9. 客户退货率 TOP10 只统计发货额 ≥ 1,000 的客户，避免小额样本干扰；不含年度结算客户。期间退货若来自往年发货，退货率可能超过 100%。<br>
     <span id="foot"></span>
   </div>
 </div>
@@ -337,9 +341,10 @@ function calc(from, to, excl){
       rowsX++;
       if (sign > 0) grossX += amt; else { retX += amt; rowsRetX++; }
     }
-    if (!byP.has(r[1])) byP.set(r[1], {amt:0, gross:0, ret:0});
+    if (!byP.has(r[1])) byP.set(r[1], {amt:0, gross:0, ret:0, qty:0});
     const p = byP.get(r[1]);
-    p.amt += amt*sign; if (sign>0) p.gross += amt; else p.ret += amt;
+    p.amt += amt*sign; p.qty += q*sign;
+    if (sign>0) p.gross += amt; else p.ret += amt;
     if (r[2] >= 0){
       if (!byM.has(r[2])) byM.set(r[2], {amt:0, qty:0});
       const mo = byM.get(r[2]); mo.amt += amt*sign; mo.qty += q*sign;
@@ -425,7 +430,7 @@ function render(){
   document.getElementById('v-ret').innerHTML = c.rateX === null ? '—' : pct(c.rateX);
   document.getElementById('d-ret').innerHTML = ppHTML(c.rateX, p ? p.rateX : null, true);
 
-  renderChart(c); renderCompare(); renderTopCust(c); renderTopModel(c); renderRecvNote(); renderAR(); renderWarn(c);
+  renderChart(c); renderCompare(); renderTopCust(c); renderTopModel(c); renderTopReturn(c); renderRecvNote(); renderAR(); renderWarn(c);
 }
 
 let lastSeries = [];
@@ -556,15 +561,30 @@ function renderCompare(){
 }
 
 function renderTopCust(c){
-  const arr = [...c.byP.entries()].map(([i,o]) => [P[i], o.amt, ANNUAL.has(P[i])])
+  const arr = [...c.byP.entries()].map(([i,o]) => [P[i], o.qty || 0, ANNUAL.has(P[i])])
     .filter(a => a[1] > 0).sort((a,b)=> b[1]-a[1]).slice(0, 10);
-  const max = Math.max(...arr.map(a=>Math.abs(a[1])), 1);
+  const max = Math.max(...arr.map(a=>a[1]), 1);
   document.getElementById('top-cust').innerHTML = arr.map((a,i) =>
     '<div class="rk"><div style="color:#9ca3af;font-size:11px">' + (i+1) + '</div>' +
     '<div><div class="nm">' + a[0] + (a[2] ? '<span class="badge">年度结算</span>' : '') +
     '</div><div class="track"><div class="fill" style="width:' +
-    Math.max(2, Math.abs(a[1])/max*100) + '%"></div></div></div>' +
-    '<div class="amt">' + fmtShort(a[1]) + '</div></div>').join('');
+    Math.max(2, a[1]/max*100) + '%"></div></div></div>' +
+    '<div class="amt">' + Math.round(a[1]) + ' 件</div></div>').join('');
+}
+
+function renderTopReturn(c){
+  const rows = [...c.byP.entries()].map(([i,o]) => [P[i], o.gross || 0, o.ret || 0, ANNUAL.has(P[i])])
+    .filter(a => !a[3] && a[1] >= 1000 && a[2] > 0)
+    .map(a => [a[0], a[1], a[2], a[2]/a[1]])
+    .sort((a,b)=> b[3]-a[3]).slice(0, 10);
+  let html = '<thead><tr><th>客户</th><th>退货率</th><th>退货额</th><th>发货额</th></tr></thead><tbody>';
+  if (!rows.length) html += '<tr><td colspan="4" style="color:#9ca3af">本区间没有满足条件的客户</td></tr>';
+  rows.forEach(r => {
+    html += '<tr><td>' + r[0] + '</td>' +
+      '<td style="font-weight:600;color:' + (r[3] >= 0.3 ? '#b91c1c' : '#111827') + '">' + (r[3]*100).toFixed(1) + '%</td>' +
+      '<td>' + fmtShort(r[2]) + '</td><td>' + fmtShort(r[1]) + '</td></tr>';
+  });
+  document.getElementById('top-return').innerHTML = html + '</tbody>';
 }
 
 function renderTopModel(c){
