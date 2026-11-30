@@ -480,7 +480,7 @@ function renderChart(c){
     }
     const vAbs = Math.abs(metricVal(o, m) || 0);
     const showThis = showVal && (ms.length <= 14 || vAbs >= max * 0.03);
-    const val = showThis ? ('<div class="val">' + metricTxt(o, m) + '</div>') : '';
+    const val = '<div class="val">' + (showThis ? metricTxt(o, m) : '') + '</div>';
     const title = o.full + '　销售 ' + fmtShort(o.s) + '　成本 ' + fmtShort(o.c) +
                   '　利润 ' + fmtShort(o.s - o.c) + '　件数 ' + Math.round(o.q);
     return '<div class="m" data-i="' + i + '" title="' + title + '">' + val + bars +
