@@ -229,7 +229,8 @@
     4. 退换率 ＝ 退货 ÷ 发货，<b>不含阮可友、郭振海</b>；这两人按年度结算：出现集中退货（15 天内累计 ≥5 万）即结算末位点，再往前找上一次集中退货为起点，这段期间的销售额才算有效。<br>
     5. 客单价 ＝ 销售额 ÷ 件数（每件价）；括号里附每单件数和单数（同一客户同一天算一单）。<br>
     6. 累计应收 ＝ 全部历史净销售额 − 已付款，<b>不随上方时间变化</b>；客户 TOP10 和热销款 TOP30 则完全跟随上方时间。<br>
-    7. 本期应收 ＝ 所选时间范围内的净销售额；实收 ＝ 时间范围内的回款（按表格<b>前面的日期</b>归类，不看实际支付日期）；年度结算客户只在按年维度（今年/去年/近12月/全部）出现，按月维度剔除；出现时当月无数据的留空。<br>
+    7. 本期应收 ＝ 所选时间范围内的净销售额；实收 ＝ 时间范围内的回款（按表格<b>前面的日期</b>归类，不看实际支付日期）。<br>
+    8. <b>阮可友、郭振海</b>只在按年维度（今年/去年/近12月/全部）计入各项指标；按月维度（近1月/近3月/近半年）全部剔除。成本始终为全厂进货，所以月度利润仅供参考。<br>
     <span id="foot"></span>
   </div>
 </div>
@@ -274,6 +275,13 @@ const pct = n => (n*100).toFixed(1) + '%';
 
 let state = {from:0, to:0, preset:'m1'};
 
+function annualIncluded(){
+  const p = state.preset;
+  if (['ytd','last','roll','all'].indexOf(p) >= 0) return true;
+  if (p === 'custom') return (dayNum(state.to) - dayNum(state.from)) >= 300;
+  return false;
+}
+
 function dayNum(n){ const t = ymd(n); return Date.UTC(t.y, t.m-1, t.d) / 86400000; }
 
 function series(from, to){
@@ -299,6 +307,7 @@ function series(from, to){
   const keyOf = r => daily ? r[0] : (ymd(r[0]).y*100 + ymd(r[0]).m);
   for (const r of S){
     if (r[0] < from || r[0] > to) continue;
+    if (!annualIncluded() && ANNUAL.has(P[r[1]])) continue;
     const k = keyOf(r);
     if (map.has(k)) {
       const o = map.get(k);
@@ -314,13 +323,14 @@ function series(from, to){
   return {daily, items:[...map.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1])};
 }
 
-function calc(from, to){
+function calc(from, to, excl){
   let gross=0, ret=0, qty=0, cost=0;
   let grossX=0, retX=0, rowsX=0, rowsRetX=0;
   const orderSet = new Set();
   const byP = new Map(), byM = new Map();
   for (const r of S){
     if (r[0] < from || r[0] > to) continue;
+    if (excl && ANNUAL.has(P[r[1]])) continue;
     const amt = r[4], q = r[3], sign = r[5];
     if (sign > 0){ gross += amt; qty += q; orderSet.add(r[1] + '|' + r[0]); } else { ret += amt; qty -= q; }
     if (!ANNUAL.has(P[r[1]])){
@@ -383,9 +393,10 @@ function deltaAmtHTML(cur, prev, goodWhenUp){
 }
 
 function render(){
-  const c = calc(state.from, state.to);
+  const excl = !annualIncluded();
+  const c = calc(state.from, state.to, excl);
   const pr = prevRange();
-  const p = pr ? calc(pr[0], pr[1]) : null;
+  const p = pr ? calc(pr[0], pr[1], excl) : null;
   const PN = {ytd:'今年', last:'去年', roll:'近12月', h6:'近半年', m3:'近3月', m1:'近1月', all:'全部', custom:'自定义'};
   document.getElementById('cust-period').textContent = '· ' + (PN[state.preset] || '');
 
@@ -444,7 +455,7 @@ function setChartMetric(m){
   chartMetric = m;
   document.querySelectorAll('.mchip').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   document.querySelectorAll('.kpi.sel').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-  if (D && D.meta && D.meta.maxDate) renderChart(calc(state.from, state.to));
+  if (D && D.meta && D.meta.maxDate) renderChart(calc(state.from, state.to, !annualIncluded()));
 }
 
 function renderChart(c){
@@ -545,24 +556,12 @@ function renderCompare(){
 }
 
 function renderTopCust(c){
-  const fyStart = currentFY().s;
-  const arr = [...c.byP.entries()].map(([i,o]) => {
-    const name = P[i];
-    if (ANNUAL.has(name)){
-      // 年度结算客户：排行只算本财年之前的往年销售额，今年未结算不参与
-      let past = 0;
-      for (const r of S){
-        if (r[1] !== i || r[0] < state.from || r[0] > state.to || r[0] >= fyStart) continue;
-        past += r[4] * r[5];
-      }
-      return [name, past, true];
-    }
-    return [name, o.amt, false];
-  }).filter(a => a[1] > 0).sort((a,b)=> b[1]-a[1]).slice(0, 10);
+  const arr = [...c.byP.entries()].map(([i,o]) => [P[i], o.amt, ANNUAL.has(P[i])])
+    .filter(a => a[1] > 0).sort((a,b)=> b[1]-a[1]).slice(0, 10);
   const max = Math.max(...arr.map(a=>Math.abs(a[1])), 1);
   document.getElementById('top-cust').innerHTML = arr.map((a,i) =>
     '<div class="rk"><div style="color:#9ca3af;font-size:11px">' + (i+1) + '</div>' +
-    '<div><div class="nm">' + a[0] + (a[2] ? '<span class="badge">仅往年</span>' : '') +
+    '<div><div class="nm">' + a[0] + (a[2] ? '<span class="badge">年度结算</span>' : '') +
     '</div><div class="track"><div class="fill" style="width:' +
     Math.max(2, Math.abs(a[1])/max*100) + '%"></div></div></div>' +
     '<div class="amt">' + fmtShort(a[1]) + '</div></div>').join('');
@@ -602,7 +601,7 @@ function renderRecvNote(){
   }
   document.getElementById('recv-note').innerHTML =
     '累计应收 <b style="color:#111827">' + fmtShort(total) + '</b>（全部历史净额 − 已付），其余客户 ' + fmtShort(total - ann) + '。<br>' +
-    '<span style="color:#92400e">年度结算</span>（集中退货为节点、不计退换率；排行只算往年、今年未结算不参与）：<br>' + parts.join('<br>');
+    '<span style="color:#92400e">年度结算</span>（集中退货为节点、不计退换率；按月维度剔除，按年维度才纳入）：<br>' + parts.join('<br>');
 }
 
 function renderAR(){
