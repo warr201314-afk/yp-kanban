@@ -229,7 +229,7 @@
     4. 退换率 ＝ 退货 ÷ 发货，<b>不含阮可友、郭振海</b>；这两人按年度结算：出现集中退货（15 天内累计 ≥5 万）即结算末位点，再往前找上一次集中退货为起点，这段期间的销售额才算有效。<br>
     5. 客单价 ＝ 销售额 ÷ 件数（每件价）；括号里附每单件数和单数（同一客户同一天算一单）。<br>
     6. 累计应收 ＝ 全部历史净销售额 − 已付款，<b>不随上方时间变化</b>；客户 TOP10 和热销款 TOP30 则完全跟随上方时间。<br>
-    7. 本期应收 ＝ 所选时间范围内的净销售额；实收 ＝ 时间范围内的回款（按<b>实际支付日期</b>，没有则用应付日期）；年度结算客户当月没有结算的留空。<br>
+    7. 本期应收 ＝ 所选时间范围内的净销售额；实收 ＝ 时间范围内的回款（按表格<b>前面的日期</b>归类，不看实际支付日期）；年度结算客户当月没有结算的留空。<br>
     <span id="foot"></span>
   </div>
 </div>
@@ -631,7 +631,7 @@ function renderAR(){
   html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtShort(ss) + '</td><td>' + fmtShort(sp) + '</td></tr></tbody>';
   document.getElementById('ar-table').innerHTML = html;
   document.getElementById('ar-info').innerHTML = '本期应收 <b>' + fmtShort(ss) + '</b>　实收 <b>' + fmtShort(sp) +
-    '</b>　差额 <b>' + fmtShort(ss - sp) + '</b>　按所选时间范围统计，回款按实际支付日期';
+    '</b>　差额 <b>' + fmtShort(ss - sp) + '</b>　按所选时间范围统计，实收取表格前面的日期';
 }
 
 function renderWarn(c){
@@ -845,7 +845,7 @@ init();
         if (a == null) continue;
         paid += a;
         if (kind === 'sales'){
-          var pd = dat((R[p] || [])[8]) || dat((R[p] || [])[0]);
+          var pd = dat((R[p] || [])[0]);
           if (pd) pays.push({party: party, date: pd, amount: a});
         }
       }
