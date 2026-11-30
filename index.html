@@ -76,6 +76,13 @@
   .bar.s{background:var(--brand)} .bar.c{background:#aab3c0}
   .chartinfo{margin-top:10px;padding-top:8px;border-top:1px dashed #eceef1;font-size:12px;color:#6b7280;line-height:1.7;min-height:18px}
   .chartinfo b{color:#111827}
+  .sel{cursor:pointer;transition:box-shadow .15s}
+  .sel:hover{box-shadow:0 0 0 2px rgba(159,18,57,.18)}
+  .sel.on{box-shadow:0 0 0 2px rgba(159,18,57,.55)}
+  .mchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .mchip{border:1px solid #e5e7eb;background:#fff;border-radius:999px;padding:4px 11px;font-size:12px;color:#374151;cursor:pointer}
+  .mchip:hover{border-color:#cbd5e1}
+  .mchip.on{background:#111827;border-color:#111827;color:#fff}
   .m .lbl{font-size:10px;color:var(--muted);white-space:nowrap}
   .m .val{font-size:10px;color:#6b7280;height:14px;line-height:14px;white-space:nowrap;text-align:center}
   .m .mg{font-size:10px;font-variant-numeric:tabular-nums}
@@ -159,27 +166,39 @@
   </div>
 
   <div class="grid k4">
-    <div class="card kpi"><div class="label"><i class="dot" style="background:#9f1239"></i>销售额（净）</div>
+    <div class="card kpi sel" data-m="sales"><div class="label"><i class="dot" style="background:#9f1239"></i>销售额（净）</div>
       <div class="krow"><div class="value" id="v-sales">—</div><div class="delta" id="d-sales"></div></div></div>
-    <div class="card kpi"><div class="label"><i class="dot" style="background:#7c8899"></i>成本（进货支出）</div>
+    <div class="card kpi sel" data-m="cost"><div class="label"><i class="dot" style="background:#7c8899"></i>成本（进货支出）</div>
       <div class="krow"><div class="value" id="v-cost">—</div><div class="delta" id="d-cost"></div></div></div>
-    <div class="card kpi"><div class="label"><i class="dot" style="background:#0f766e"></i>利润（经营差额）</div>
+    <div class="card kpi sel" data-m="profit"><div class="label"><i class="dot" style="background:#0f766e"></i>利润（经营差额）</div>
       <div class="krow"><div class="value" id="v-profit">—</div><div class="delta" id="d-profit"></div></div></div>
-    <div class="card kpi"><div class="label">毛利率</div>
+    <div class="card kpi sel" data-m="margin"><div class="label">毛利率</div>
       <div class="krow"><div class="value" id="v-margin">—</div><div class="delta" id="d-margin"></div></div></div>
   </div>
 
   <div class="grid k3" style="margin-top:12px">
-    <div class="card kpi"><div class="label">销售件数</div>
+    <div class="card kpi sel" data-m="qty"><div class="label">销售件数</div>
       <div class="krow"><div class="value" style="font-size:24px" id="v-qty">—</div><div class="delta" id="d-qty"></div></div></div>
-    <div class="card kpi"><div class="label">客单价（每件）</div>
+    <div class="card kpi sel" data-m="aov"><div class="label">客单价（每件）</div>
       <div class="krow"><div class="value" style="font-size:24px" id="v-aov">—</div><div class="delta" id="d-aov"></div></div></div>
-    <div class="card kpi"><div class="label">退换率</div>
+    <div class="card kpi sel" data-m="return"><div class="label">退换率</div>
       <div class="krow"><div class="value" style="font-size:24px" id="v-ret">—</div><div class="delta" id="d-ret"></div></div></div>
   </div>
 
-  <div class="sec-title"><h2>月度走势</h2><span class="hint">红柱=销售额，灰柱=成本；按月看时下标注毛利率，* 为未过完</span></div>
-  <div class="card"><div class="chart" id="chart"></div><div class="chartinfo" id="chart-info"></div></div>
+  <div class="sec-title"><h2>月度走势</h2><span class="hint">点上面任一指标，或点下面按钮切换走势</span></div>
+  <div class="card">
+    <div class="mchips" id="mchips">
+      <button class="mchip on" data-m="sales">销售额</button>
+      <button class="mchip" data-m="cost">成本</button>
+      <button class="mchip" data-m="profit">利润</button>
+      <button class="mchip" data-m="margin">毛利率</button>
+      <button class="mchip" data-m="qty">件数</button>
+      <button class="mchip" data-m="aov">客单价</button>
+      <button class="mchip" data-m="return">退换率</button>
+    </div>
+    <div class="chart" id="chart"></div>
+    <div class="chartinfo" id="chart-info"></div>
+  </div>
 
   <div class="sec-title"><h2>同期对照</h2><span class="hint">同样的口径，换个时间看</span></div>
   <div class="card"><div class="twrap"><table id="cmp"></table></div></div>
@@ -252,7 +271,7 @@ function series(from, to){
       const key = toInt(dt.getUTCFullYear(), dt.getUTCMonth()+1, dt.getUTCDate());
       map.set(key, {label: pad(dt.getUTCMonth()+1) + '/' + pad(dt.getUTCDate()),
                     full: dt.getUTCFullYear() + '-' + pad(dt.getUTCMonth()+1) + '-' + pad(dt.getUTCDate()),
-                    s:0, c:0, q:0});
+                    s:0, c:0, q:0, gross:0, ret:0});
     }
   } else {
     for (let d = dayNum(from); d <= dayNum(to); d += 1){
@@ -260,14 +279,18 @@ function series(from, to){
       const y = dt.getUTCFullYear(), mo = dt.getUTCMonth()+1;
       const key = y*100 + mo;
       if (!map.has(key)) map.set(key, {y, m:mo, label: String(y).slice(2) + '/' + pad(mo),
-                                       full: y + '年' + mo + '月', s:0, c:0, q:0});
+                                       full: y + '年' + mo + '月', s:0, c:0, q:0, gross:0, ret:0});
     }
   }
   const keyOf = r => daily ? r[0] : (ymd(r[0]).y*100 + ymd(r[0]).m);
   for (const r of S){
     if (r[0] < from || r[0] > to) continue;
     const k = keyOf(r);
-    if (map.has(k)) { const o = map.get(k); o.s += r[4]*r[5]; o.q += r[3]*r[5]; }
+    if (map.has(k)) {
+      const o = map.get(k);
+      o.s += r[4]*r[5]; o.q += r[3]*r[5];
+      if (!ANNUAL.has(P[r[1]])){ if (r[5] > 0) o.gross += r[4]; else o.ret += r[4]; }
+    }
   }
   for (const r of B){
     if (r[0] < from || r[0] > to) continue;
@@ -381,6 +404,35 @@ function render(){
 }
 
 let lastSeries = [];
+let chartMetric = 'sales';
+
+function metricVal(o, m){
+  if (m === 'sales') return o.s;
+  if (m === 'cost') return o.c;
+  if (m === 'profit') return o.s - o.c;
+  if (m === 'margin') return o.s > 0 ? (o.s - o.c) / o.s : null;
+  if (m === 'qty') return o.q;
+  if (m === 'aov') return o.q > 0 ? o.s / o.q : null;
+  if (m === 'return') return o.gross > 0 ? o.ret / o.gross : null;
+  return o.s;
+}
+function metricTxt(o, m){
+  const v = metricVal(o, m);
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  if (m === 'margin' || m === 'return') return (v*100).toFixed(1) + '%';
+  if (m === 'qty') return Math.round(v) + '件';
+  return fmtShort(v);
+}
+function metricName(m){
+  return {sales:'销售额', cost:'成本', profit:'利润', margin:'毛利率', qty:'件数', aov:'客单价', return:'退换率'}[m] || m;
+}
+function setChartMetric(m){
+  chartMetric = m;
+  document.querySelectorAll('.mchip').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  document.querySelectorAll('.kpi.sel').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  if (D && D.meta && D.meta.maxDate) renderChart(calc(state.from, state.to));
+}
+
 function renderChart(c){
   const res = series(state.from, state.to);
   const ms = res.items;
@@ -390,29 +442,48 @@ function renderChart(c){
   if (!ms.length){ box.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:20px">当前区间没有数据</div>'; if (info) info.textContent = ''; return; }
   const maxD = ymd(D.meta.maxDate);
   box.className = 'chart' + (ms.length <= 31 ? ' fit' : '');
-  const max = Math.max(...ms.map(o => Math.max(o.s, o.c)), 1);
+  const m = chartMetric;
+  const dual = (m === 'sales');
+  const vals = ms.map(o => metricVal(o, m));
+  const absMax = Math.max(...ms.map((o, i) => Math.abs(vals[i] || 0)), 1);
+  const max = dual ? Math.max(...ms.map(o => Math.max(o.s, o.c)), 1) : absMax;
   const step = res.daily ? (window.innerWidth < 640 ? 4 : 2) : 1;
   const showVal = !res.daily && ms.length <= 12 && window.innerWidth >= 700;
+
   box.innerHTML = ms.map((o, i) => {
-    const hs = Math.max(1, Math.round(Math.abs(o.s) / max * 150));
-    const hc = Math.max(1, Math.round(o.c / max * 150));
-    const m = (!res.daily && o.s > 0) ? (o.s - o.c) / o.s : null;
-    const color = m === null ? '#9ca3af' : (m >= 0 ? '#0f766e' : '#b91c1c');
     const partial = (!res.daily && o.y === maxD.y && o.m === maxD.m) ? '*' : '';
-    const txt = res.daily ? '' : (m === null ? '—' : (m < 0 ? '亏' : (m*100).toFixed(0) + '%'));
     const label = res.daily ? (i % step === 0 ? o.label : '') : (o.label + partial);
-    const val = showVal ? ('<div class="val">' + fmtShort(o.s) + '</div>') : '';
-    return '<div class="m" data-i="' + i + '" title="' + o.full + ' 销售 ' + fmtShort(o.s) + ' / 成本 ' + fmtShort(o.c) + '">' +
-      val +
-      '<div class="bars"><div class="bar s" style="height:' + hs + 'px"></div>' +
-      '<div class="bar c" style="height:' + hc + 'px"></div></div>' +
-      '<div class="mg" style="color:' + color + '">' + txt + '</div>' +
+    const v = vals[i];
+    let bars = '', txt = '';
+    if (dual){
+      const hs = Math.max(1, Math.round(Math.abs(o.s) / max * 150));
+      const hc = Math.max(1, Math.round(o.c / max * 150));
+      const mo = (!res.daily && o.s > 0) ? (o.s - o.c) / o.s : null;
+      const color = mo === null ? '#9ca3af' : (mo >= 0 ? '#0f766e' : '#b91c1c');
+      txt = res.daily ? '' : (mo === null ? '—' : (mo < 0 ? '亏' : (mo*100).toFixed(0) + '%'));
+      bars = '<div class="bars"><div class="bar s" style="height:' + hs + 'px"></div>' +
+             '<div class="bar c" style="height:' + hc + 'px"></div></div>' +
+             '<div class="mg" style="color:' + color + '">' + txt + '</div>';
+    } else {
+      const h = Math.max(1, Math.round(Math.abs(v || 0) / max * 150));
+      let color = '#9f1239';
+      if (m === 'cost') color = '#7c8899';
+      if ((m === 'profit' || m === 'margin') && v !== null) color = (v >= 0 ? '#9f1239' : '#0f766e');
+      bars = '<div class="bars"><div class="bar" style="height:' + h + 'px;background:' + color + '"></div></div>' +
+             '<div class="mg" style="color:#9ca3af">' + (showVal ? '' : '') + '</div>';
+    }
+    const val = showVal ? ('<div class="val">' + metricTxt(o, m) + '</div>') : '';
+    const title = o.full + '　销售 ' + fmtShort(o.s) + '　成本 ' + fmtShort(o.c) +
+                  '　利润 ' + fmtShort(o.s - o.c) + '　件数 ' + Math.round(o.q);
+    return '<div class="m" data-i="' + i + '" title="' + title + '">' + val + bars +
       '<div class="lbl">' + label + '</div></div>';
   }).join('');
+
   if (info){
-    const peak = ms.reduce((a, b) => (b.s > a.s ? b : a), ms[0]);
-    info.innerHTML = '红=销售额 · 灰=成本　最高销售：<b>' + peak.full + ' ' + fmtShort(peak.s) +
-      '</b>　点柱子看明细';
+    let peak = ms[0], pv = Math.abs(metricVal(ms[0], m) || 0);
+    ms.forEach(o => { const x = Math.abs(metricVal(o, m) || 0); if (x > pv){ pv = x; peak = o; } });
+    info.innerHTML = '指标：<b>' + metricName(m) + '</b>　峰值：<b>' + peak.full + ' ' + metricTxt(peak, m) +
+      '</b>　点柱子看当月/当天明细';
   }
 }
 
@@ -567,9 +638,14 @@ function bind(){
     if (!o) return;
     const profit = o.s - o.c;
     const margin = o.s > 0 ? (profit / o.s * 100).toFixed(1) + '%' : '—';
+    const aov = o.q > 0 ? Math.round(o.s / o.q).toLocaleString('zh-CN') + '元' : '—';
+    const rate = o.gross > 0 ? (o.ret / o.gross * 100).toFixed(1) + '%' : '—';
     document.getElementById('chart-info').innerHTML = '<b>' + o.full + '</b>　销售 ' + fmtShort(o.s) +
-      '　成本 ' + fmtShort(o.c) + '　利润 ' + fmtShort(profit) + '　毛利率 ' + margin + '　件数 ' + Math.round(o.q);
+      '　成本 ' + fmtShort(o.c) + '　利润 ' + fmtShort(profit) + '　毛利率 ' + margin +
+      '　件数 ' + Math.round(o.q) + '　客单价 ' + aov + '　退换率 ' + rate;
   });
+  document.querySelectorAll('.mchip').forEach(b => b.addEventListener('click', function(){ setChartMetric(b.dataset.m); }));
+  document.querySelectorAll('.kpi.sel').forEach(card => card.addEventListener('click', function(){ setChartMetric(card.dataset.m); }));
 }
 
 function updateMeta(){
