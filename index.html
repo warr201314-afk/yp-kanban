@@ -121,13 +121,13 @@
     .card{padding:14px}
     .sec-title{margin:20px 0 10px}
     .sec-title .hint{display:none}
-    .m{min-width:25px}
-    .chart{gap:1px;padding-left:0;padding-right:0}
-    .bars{gap:1px;height:165px}
-    .bar{width:7px}
-    .m .mg{display:none}
-    .m .lbl{font-size:8px}
-    .chart.fit .bar{width:7px}
+    .m{min-width:56px}
+    .chart{gap:3px;padding-left:0;padding-right:0}
+    .bars{gap:2px;height:150px}
+    .bar{width:15px}
+    .m .val{font-size:9px}
+    .m .lbl{font-size:9px}
+    .chart.fit .bar{width:15px}
     .twrap table{min-width:0;width:100%}
     #cmp{min-width:0}
     #cmp th:nth-child(3),#cmp td:nth-child(3){display:none}
@@ -256,6 +256,12 @@ const fmtMoney = n => {
   return Math.round(n).toLocaleString('zh-CN') + '<small>元</small>';
 };
 const fmtShort = n => Math.abs(n) >= 10000 ? (n/10000).toFixed(0) + '万' : Math.round(n).toLocaleString('zh-CN');
+const fmtBar = n => {
+  const a = Math.abs(n);
+  if (a >= 100000) return (n/10000).toFixed(0) + '万';
+  if (a >= 10000) return (n/10000).toFixed(1).replace(/\.0$/, '') + '万';
+  return String(Math.round(n));
+};
 const pct = n => (n*100).toFixed(1) + '%';
 
 let state = {from:0, to:0, preset:'m1'};
@@ -421,7 +427,7 @@ function metricTxt(o, m){
   if (v === null || v === undefined || isNaN(v)) return '—';
   if (m === 'margin' || m === 'return') return (v*100).toFixed(1) + '%';
   if (m === 'qty') return Math.round(v) + '件';
-  return fmtShort(v);
+  return fmtBar(v);
 }
 function metricName(m){
   return {sales:'销售额', cost:'成本', profit:'利润', margin:'毛利率', qty:'件数', aov:'客单价', return:'退换率'}[m] || m;
@@ -441,14 +447,14 @@ function renderChart(c){
   lastSeries = ms;
   if (!ms.length){ box.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:20px">当前区间没有数据</div>'; if (info) info.textContent = ''; return; }
   const maxD = ymd(D.meta.maxDate);
-  box.className = 'chart' + (ms.length <= 31 ? ' fit' : '');
+  box.className = 'chart' + (ms.length <= 31 && window.innerWidth >= 760 ? ' fit' : '');
   const m = chartMetric;
   const dual = (m === 'sales');
   const vals = ms.map(o => metricVal(o, m));
   const absMax = Math.max(...ms.map((o, i) => Math.abs(vals[i] || 0)), 1);
   const max = dual ? Math.max(...ms.map(o => Math.max(o.s, o.c)), 1) : absMax;
-  const step = res.daily ? (window.innerWidth < 640 ? 4 : 2) : 1;
-  const showVal = !res.daily && ms.length <= 12 && window.innerWidth >= 700;
+  const step = res.daily ? (window.innerWidth < 640 ? 2 : 1) : 1;
+  const showVal = ms.length <= 40;
 
   box.innerHTML = ms.map((o, i) => {
     const partial = (!res.daily && o.y === maxD.y && o.m === maxD.m) ? '*' : '';
@@ -484,6 +490,7 @@ function renderChart(c){
     ms.forEach(o => { const x = Math.abs(metricVal(o, m) || 0); if (x > pv){ pv = x; peak = o; } });
     info.innerHTML = '指标：<b>' + metricName(m) + '</b>　峰值：<b>' + peak.full + ' ' + metricTxt(peak, m) +
       '</b>　点柱子看当月/当天明细';
+    if (box.scrollWidth > box.clientWidth + 4) info.innerHTML += '　<span style="color:#9ca3af">← 左右滑动 →</span>';
   }
 }
 
