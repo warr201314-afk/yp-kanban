@@ -137,6 +137,7 @@
     #top-model th:nth-child(4),#top-model td:nth-child(4){display:none}
     #annual th:nth-child(5),#annual td:nth-child(5){display:none}
     #annual th,#annual td{font-size:11.5px}
+    #ar-table th:nth-child(4),#ar-table td:nth-child(4){display:none}
     th,td{padding:8px 5px;font-size:12px}
     .note{font-size:11.5px;line-height:1.85}
   }
@@ -214,6 +215,12 @@
 
   <div class="warnbar" id="warn" style="display:none"></div>
 
+  <div class="sec-title"><h2>每月应收账款</h2><span class="hint">最近 12 个月，销售额 − 回款 = 当月新增应收；期末为累计余额</span></div>
+  <div class="card">
+    <div class="twrap"><table id="ar-table"></table></div>
+    <div class="chartinfo" id="ar-info"></div>
+  </div>
+
   <div class="note">
     <b>口径说明</b><br>
     1. 销售额（净）＝ 发货金额 − 退货退款；件数同理。退货按备注含「退货 / 退回」识别。<br>
@@ -222,6 +229,7 @@
     4. 退换率 ＝ 退货 ÷ 发货，<b>不含阮可友、郭振海</b>；这两人按年度结算：出现集中退货（15 天内累计 ≥5 万）即结算末位点，再往前找上一次集中退货为起点，这段期间的销售额才算有效。<br>
     5. 客单价 ＝ 销售额 ÷ 件数（每件价）；括号里附每单件数和单数（同一客户同一天算一单）。<br>
     6. 累计应收 ＝ 全部历史净销售额 − 已付款，<b>不随上方时间变化</b>；客户 TOP10 和热销款 TOP30 则完全跟随上方时间。<br>
+    7. 每月应收账款 ＝ 当月净销售额 − 当月回款；期末应收 ＝ 期初余额 ＋ 当月新增。回款按<b>实际支付日期</b>归月，没有实际日期时用应付日期。<br>
     <span id="foot"></span>
   </div>
 </div>
@@ -406,7 +414,7 @@ function render(){
   document.getElementById('v-ret').innerHTML = c.rateX === null ? '—' : pct(c.rateX);
   document.getElementById('d-ret').innerHTML = ppHTML(c.rateX, p ? p.rateX : null, true);
 
-  renderChart(c); renderCompare(); renderTopCust(c); renderTopModel(c); renderRecvNote(); renderWarn(c);
+  renderChart(c); renderCompare(); renderTopCust(c); renderTopModel(c); renderRecvNote(); renderAR(); renderWarn(c);
 }
 
 let lastSeries = [];
@@ -595,6 +603,45 @@ function renderRecvNote(){
   document.getElementById('recv-note').innerHTML =
     '累计应收 <b style="color:#111827">' + fmtShort(total) + '</b>（全部历史净额 − 已付），其余客户 ' + fmtShort(total - ann) + '。<br>' +
     '<span style="color:#92400e">年度结算</span>（集中退货为节点、不计退换率；排行只算往年、今年未结算不参与）：<br>' + parts.join('<br>');
+}
+
+function renderAR(){
+  const maxD = D.meta.maxDate;
+  const ey = Math.floor(maxD/10000), em = Math.floor(maxD/100)%100;
+  let sy = ey, sm = em - 11;
+  while (sm <= 0){ sm += 12; sy--; }
+  const from = sy*10000 + sm*100 + 1, to = maxD;
+  let bal = 0;
+  for (const r of S) if (r[0] < from) bal += r[4]*r[5];
+  for (const p of (D.payments || [])) if (p[0] < from) bal -= p[2];
+  const open = bal;
+  const months = [];
+  let y = Math.floor(from/10000), m = Math.floor(from/100)%100;
+  let guard = 0;
+  while ((y < ey || (y === ey && m <= em)) && guard++ < 240){
+    months.push({key: y*100+m, label: y + '年' + m + '月', s:0, p:0});
+    m++; if (m > 12){ m = 1; y++; }
+  }
+  const map = {}; months.forEach(o => { map[o.key] = o; });
+  const keyOf = d => Math.floor(d/10000)*100 + Math.floor(d/100)%100;
+  for (const r of S){ if (r[0] < from || r[0] > to) continue; const o = map[keyOf(r[0])]; if (o) o.s += r[4]*r[5]; }
+  for (const p of (D.payments || [])){ if (p[0] < from || p[0] > to) continue; const o = map[keyOf(p[0])]; if (o) o.p += p[2]; }
+  let run = open, sSum = 0, pSum = 0;
+  const rows = months.map(o => {
+    const n = o.s - o.p; run += n; sSum += o.s; pSum += o.p;
+    return {label: o.label, s: o.s, p: o.p, n: n, bal: run};
+  });
+  let html = '<thead><tr><th>月份</th><th>销售额</th><th>回款</th><th>当月新增应收</th><th>期末应收</th></tr></thead><tbody>';
+  rows.forEach(r => {
+    html += '<tr><td>' + r.label + '</td><td>' + fmtShort(r.s) + '</td><td>' + fmtShort(r.p) + '</td>' +
+      '<td style="color:' + (r.n < 0 ? '#0f766e' : '#111827') + '">' + fmtShort(r.n) + '</td>' +
+      '<td>' + fmtShort(r.bal) + '</td></tr>';
+  });
+  html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtShort(sSum) + '</td><td>' + fmtShort(pSum) + '</td>' +
+    '<td>' + fmtShort(sSum - pSum) + '</td><td>' + fmtShort(run) + '</td></tr></tbody>';
+  document.getElementById('ar-table').innerHTML = html;
+  document.getElementById('ar-info').innerHTML = '期初应收 <b>' + fmtShort(open) + '</b>　期末应收 <b>' + fmtShort(run) +
+    '</b>　回款按实际支付日期归月（没有实际日期时用应付日期）';
 }
 
 function renderWarn(c){
@@ -793,7 +840,7 @@ init();
   function addDay(n, k){ var d = new Date((dayNo(n) + k) * 86400000); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); }
 
   function extract(wb, kind){
-    var rows = [], par = [];
+    var rows = [], par = [], pays = [];
     wb.sheets.forEach(function(sh){
       if (SKIP.indexOf(sh.name) >= 0) return;
       var R = sh.rows, hdr = -1, i;
@@ -803,7 +850,15 @@ init();
       }
       if (hdr < 0) return;
       var party = txt((R[2] || [])[1]) || sh.name, paid = 0;
-      for (var p = 6; p < hdr; p++){ var a = num((R[p] || [])[1]); if (a != null) paid += a; }
+      for (var p = 6; p < hdr; p++){
+        var a = num((R[p] || [])[1]);
+        if (a == null) continue;
+        paid += a;
+        if (kind === 'sales'){
+          var pd = dat((R[p] || [])[8]) || dat((R[p] || [])[0]);
+          if (pd) pays.push({party: party, date: pd, amount: a});
+        }
+      }
       par.push({name: party, paid: paid});
       var blank = 0;
       for (var r = hdr + 1; r < R.length; r++){
@@ -820,7 +875,7 @@ init();
         rows.push({party: party, date: d, model: model || null, qty: qty || 0, amount: amt || 0, sign: /退货|退回/.test(note) ? -1 : 1});
       }
     });
-    return {rows: rows, par: par};
+    return {rows: rows, par: par, pays: pays};
   }
 
   function buildD(sw, bw){
@@ -861,7 +916,12 @@ init();
       var months = Math.max((dayNo(maxDate) - dayNo(start)) / 30.44, 0.1);
       settlement.push({party: name, start: start, sales: Math.round(after), months: Math.round(months * 10) / 10, avg: Math.round(after / months), node: end});
     });
+    var payments = [];
+    (sk.pays || []).forEach(function(p){
+      if (pmap[p.party] != null) payments.push([p.date, pmap[p.party], Math.round(p.amount)]);
+    });
     return {parties: parties, models: models, suppliers: sups, sales: sales, buys: buys, recv: recv, settlement: settlement,
+            payments: payments,
             meta: {maxDate: maxDate, minDate: minDate, salesRows: sales.length, buyRows: buys.length, annual: ['阮可友', '郭振海']}};
   }
 
