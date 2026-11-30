@@ -93,7 +93,8 @@
   .rk .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .track{background:#f0f1f4;height:7px;border-radius:4px;margin-top:5px;overflow:hidden}
   .fill{height:100%;background:var(--brand);border-radius:4px}
-  .amt{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px}
+  .amt{font-variant-numeric:tabular-nums;font-weight:600;font-size:13px;text-align:right}
+  .amt .s2{font-size:10.5px;color:#9ca3af;font-weight:400;margin-top:2px;white-space:nowrap}
   table{width:100%;border-collapse:collapse;font-size:12.5px}
   th{color:var(--muted);font-weight:500;text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
   td{text-align:right;padding:8px 6px;border-bottom:1px solid #f1f2f4;font-variant-numeric:tabular-nums}
@@ -561,15 +562,16 @@ function renderCompare(){
 }
 
 function renderTopCust(c){
-  const arr = [...c.byP.entries()].map(([i,o]) => [P[i], o.qty || 0, ANNUAL.has(P[i])])
+  const arr = [...c.byP.entries()].map(([i,o]) => [P[i], o.qty || 0, o.amt || 0, ANNUAL.has(P[i])])
     .filter(a => a[1] > 0).sort((a,b)=> b[1]-a[1]).slice(0, 10);
   const max = Math.max(...arr.map(a=>a[1]), 1);
   document.getElementById('top-cust').innerHTML = arr.map((a,i) =>
     '<div class="rk"><div style="color:#9ca3af;font-size:11px">' + (i+1) + '</div>' +
-    '<div><div class="nm">' + a[0] + (a[2] ? '<span class="badge">年度结算</span>' : '') +
+    '<div><div class="nm">' + a[0] + (a[3] ? '<span class="badge">年度结算</span>' : '') +
     '</div><div class="track"><div class="fill" style="width:' +
     Math.max(2, a[1]/max*100) + '%"></div></div></div>' +
-    '<div class="amt">' + Math.round(a[1]) + ' 件</div></div>').join('');
+    '<div class="amt">' + fmtShort(a[2]) +
+    '<div class="s2">' + Math.round(a[1]) + ' 件 · 均价 ' + Math.round(a[2]/a[1]).toLocaleString('zh-CN') + ' 元</div></div></div>').join('');
 }
 
 function renderTopReturn(c){
