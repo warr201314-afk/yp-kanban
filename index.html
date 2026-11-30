@@ -215,7 +215,7 @@
 
   <div class="warnbar" id="warn" style="display:none"></div>
 
-  <div class="sec-title"><h2>客户应收账款</h2><span class="hint" id="ar-hint">所选时间范围内，每个客户的本期应收（销售额）和实收（回款），按应收降序</span></div>
+  <div class="sec-title"><h2>客户应收账款</h2><span class="hint" id="ar-hint">所选时间范围内每个客户的本期应收与实收，按应收降序；按月维度不含阮可友/郭振海，按年维度才显示</span></div>
   <div class="card">
     <div class="twrap"><table id="ar-table"></table></div>
     <div class="chartinfo" id="ar-info"></div>
@@ -229,7 +229,7 @@
     4. 退换率 ＝ 退货 ÷ 发货，<b>不含阮可友、郭振海</b>；这两人按年度结算：出现集中退货（15 天内累计 ≥5 万）即结算末位点，再往前找上一次集中退货为起点，这段期间的销售额才算有效。<br>
     5. 客单价 ＝ 销售额 ÷ 件数（每件价）；括号里附每单件数和单数（同一客户同一天算一单）。<br>
     6. 累计应收 ＝ 全部历史净销售额 − 已付款，<b>不随上方时间变化</b>；客户 TOP10 和热销款 TOP30 则完全跟随上方时间。<br>
-    7. 本期应收 ＝ 所选时间范围内的净销售额；实收 ＝ 时间范围内的回款（按表格<b>前面的日期</b>归类，不看实际支付日期）；年度结算客户当月没有结算的留空。<br>
+    7. 本期应收 ＝ 所选时间范围内的净销售额；实收 ＝ 时间范围内的回款（按表格<b>前面的日期</b>归类，不看实际支付日期）；年度结算客户只在按年维度（今年/去年/近12月/全部）出现，按月维度剔除；出现时当月无数据的留空。<br>
     <span id="foot"></span>
   </div>
 </div>
@@ -611,8 +611,10 @@ function renderAR(){
   for (const r of S){ if (r[0] >= from && r[0] <= to) sales[r[1]] += r[4]*r[5]; }
   for (const p of (D.payments || [])){ if (p[0] >= from && p[0] <= to) pays[p[1]] += p[2]; }
   const rows = [];
+  const showAnnual = ['ytd','last','roll','all'].indexOf(state.preset) >= 0;
   for (let i = 0; i < n; i++){
     const isAnn = ANNUAL.has(P[i]);
+    if (isAnn && !showAnnual) continue;
     const active = Math.abs(sales[i]) >= 1 || Math.abs(pays[i]) >= 1;
     if (!active && !isAnn) continue;
     rows.push({name: P[i], annual: isAnn,
