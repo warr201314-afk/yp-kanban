@@ -72,7 +72,7 @@
   .kpi .sub,.kpi .label{overflow-wrap:anywhere}
   .m{min-width:46px;display:flex;flex-direction:column;align-items:center;gap:4px}
   .bars{display:flex;align-items:flex-end;gap:3px;height:150px}
-  .bar{width:13px;border-radius:3px 3px 0 0;min-height:1px}
+  .bar{width:15px;border-radius:3px 3px 0 0;min-height:1px}
   .bar.s{background:var(--brand)} .bar.c{background:#aab3c0}
   .chartinfo{margin-top:10px;padding-top:8px;border-top:1px dashed #eceef1;font-size:12px;color:#6b7280;line-height:1.7;min-height:18px}
   .chartinfo b{color:#111827}
@@ -478,7 +478,9 @@ function renderChart(c){
       bars = '<div class="bars"><div class="bar" style="height:' + h + 'px;background:' + color + '"></div></div>' +
              '<div class="mg" style="color:#9ca3af">' + (showVal ? '' : '') + '</div>';
     }
-    const val = showVal ? ('<div class="val">' + metricTxt(o, m) + '</div>') : '';
+    const vAbs = Math.abs(metricVal(o, m) || 0);
+    const showThis = showVal && (ms.length <= 14 || vAbs >= max * 0.03);
+    const val = showThis ? ('<div class="val">' + metricTxt(o, m) + '</div>') : '';
     const title = o.full + '　销售 ' + fmtShort(o.s) + '　成本 ' + fmtShort(o.c) +
                   '　利润 ' + fmtShort(o.s - o.c) + '　件数 ' + Math.round(o.q);
     return '<div class="m" data-i="' + i + '" title="' + title + '">' + val + bars +
