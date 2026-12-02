@@ -163,6 +163,8 @@
     <button class="tab" data-p="h6">近半年</button>
     <button class="tab" data-p="m3">近3月</button>
     <button class="tab on" data-p="m1">近1月</button>
+    <button class="tab" data-p="cm" title="数据最新月份">本月</button>
+    <button class="tab" data-p="pm" title="数据最新月份的上一个月">上月</button>
     <button class="tab" data-p="all">全部</button>
     <div class="dates"><input type="date" id="from"> <span>至</span> <input type="date" id="to">
       <button class="tab" id="apply">查询</button></div>
@@ -545,6 +547,13 @@ function periodFor(kind){
     const n = kind === 'h6' ? 6 : (kind === 'm3' ? 3 : 1);
     const dt = new Date(t.y, t.m-1, 1); dt.setMonth(dt.getMonth()-(n-1));
     return [toInt(dt.getFullYear(), dt.getMonth()+1, 1), maxD];
+  }
+  if (kind === 'cm'){ return [toInt(t.y, t.m, 1), maxD]; }
+  if (kind === 'pm'){
+    const dt = new Date(t.y, t.m-1, 1); dt.setMonth(dt.getMonth()-1);
+    const y = dt.getFullYear(), m = dt.getMonth()+1;
+    const last = new Date(y, m, 0).getDate();
+    return [toInt(y, m, 1), Math.min(toInt(y, m, last), maxD)];
   }
   return [D.meta.minDate, maxD];
 }
