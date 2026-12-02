@@ -177,22 +177,22 @@
   </div>
 
   <div class="grid k4">
-    <div class="card kpi sel" data-m="sales"><div class="label"><i class="dot" style="background:#9f1239"></i>销售额（净）</div>
+    <div class="card kpi" data-m="sales"><div class="label"><i class="dot" style="background:#9f1239"></i>销售额（净）</div>
       <div class="krow"><div class="value" id="v-sales">—</div><div class="delta" id="d-sales"></div></div></div>
-    <div class="card kpi sel" data-m="cost"><div class="label"><i class="dot" style="background:#7c8899"></i>成本（进货支出）</div>
+    <div class="card kpi" data-m="cost"><div class="label"><i class="dot" style="background:#7c8899"></i>成本（进货支出）</div>
       <div class="krow"><div class="value" id="v-cost">—</div><div class="delta" id="d-cost"></div></div></div>
-    <div class="card kpi sel" data-m="profit"><div class="label"><i class="dot" style="background:#0f766e"></i>利润（经营差额）</div>
+    <div class="card kpi" data-m="profit"><div class="label"><i class="dot" style="background:#0f766e"></i>利润（经营差额）</div>
       <div class="krow"><div class="value" id="v-profit">—</div><div class="delta" id="d-profit"></div></div></div>
-    <div class="card kpi sel" data-m="margin"><div class="label">毛利率</div>
+    <div class="card kpi" data-m="margin"><div class="label">毛利率</div>
       <div class="krow"><div class="value" id="v-margin">—</div><div class="delta" id="d-margin"></div></div></div>
   </div>
 
   <div class="grid k3" style="margin-top:12px">
-    <div class="card kpi sel" data-m="qty"><div class="label">销售件数</div>
+    <div class="card kpi" data-m="qty"><div class="label">销售件数</div>
       <div class="krow"><div class="value" style="font-size:24px" id="v-qty">—</div><div class="delta" id="d-qty"></div></div></div>
-    <div class="card kpi sel" data-m="aov"><div class="label">客单价（每件）</div>
+    <div class="card kpi" data-m="aov"><div class="label">客单价（每件）</div>
       <div class="krow"><div class="value" style="font-size:24px" id="v-aov">—</div><div class="delta" id="d-aov"></div></div></div>
-    <div class="card kpi sel" data-m="return"><div class="label">退换率</div>
+    <div class="card kpi" data-m="return"><div class="label">退换率</div>
       <div class="krow"><div class="value" style="font-size:24px" id="v-ret">—</div><div class="delta" id="d-ret"></div></div></div>
   </div>
 
@@ -200,25 +200,20 @@
   <div class="card">
     <div class="mchips" id="mchips">
       <button class="mchip on" data-m="sales">销售额</button>
-      <button class="mchip" data-m="cost">成本</button>
-      <button class="mchip" data-m="profit">利润</button>
-      <button class="mchip" data-m="margin">毛利率</button>
-      <button class="mchip" data-m="qty">件数</button>
-      <button class="mchip" data-m="aov">客单价</button>
       <button class="mchip" data-m="return">退换率</button>
     </div>
     <div class="chart" id="chart"></div>
     <div class="chartinfo" id="chart-info"></div>
   </div>
 
-  <div class="sec-title"><h2>同期对照</h2><span class="hint">同样的口径，换个时间看</span></div>
+  <div class="sec-title"><h2>同期对照</h2><span class="hint">按所选时间，对比去年、前年同期</span></div>
   <div class="card"><div class="twrap"><table id="cmp"></table></div></div>
 
   <div class="three" style="margin-top:18px">
     <div><div class="sec-title"><h2>热销款 TOP30</h2><span class="hint">按销售件数，默认展开前 10</span></div>
       <div class="card"><div class="twrap"><table id="top-model"></table></div>
         <button class="morebtn" id="model-more">展开全部 30 款 ▼</button></div></div>
-    <div><div class="sec-title"><h2>单款退货率 TOP10</h2><span class="hint">退货 ÷ 发货，仅统计发货额 ≥ 5,000</span></div>
+    <div><div class="sec-title"><h2>单款退换率 TOP10</h2><span class="hint">按件数，销售件数 ≥ 10</span></div>
       <div class="card"><div class="twrap"><table id="model-return"></table></div></div></div>
     <div><div class="sec-title"><h2>客户退货率 TOP10</h2><span class="hint">退货 ÷ 发货，仅统计发货额 ≥ 1,000</span></div>
       <div class="card"><div class="twrap"><table id="top-return"></table></div></div></div>
@@ -355,9 +350,9 @@ function calc(from, to, excl){
     p.amt += amt*sign; p.qty += q*sign;
     if (sign>0) p.gross += amt; else p.ret += amt;
     if (r[2] >= 0){
-      if (!byM.has(r[2])) byM.set(r[2], {amt:0, qty:0, gross:0, ret:0});
+      if (!byM.has(r[2])) byM.set(r[2], {amt:0, qty:0, gross:0, ret:0, qtyG:0, qtyR:0});
       const mo = byM.get(r[2]); mo.amt += amt*sign; mo.qty += q*sign;
-      if (sign > 0) mo.gross += amt; else mo.ret += amt;
+      if (sign > 0){ mo.gross += amt; mo.qtyG += q; } else { mo.ret += amt; mo.qtyR += q; }
     }
   }
   for (const r of B){ if (r[0] < from || r[0] > to) continue; cost += r[3]*r[4]; }
@@ -491,10 +486,10 @@ function renderChart(c){
   lastSeries = ms;
   if (!ms.length){ box.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:20px">当前区间没有数据</div>'; if (info) info.textContent = ''; return; }
   const m = chartMetric;
-  const fmtV = v => (m === 'margin' || m === 'return') ? (v*100).toFixed(1) + '%'
-                : (m === 'qty' ? Math.round(v) + '件' : fmtBar(v));
+  const fmtV = v => (m === 'return') ? (v*100).toFixed(1) + '%'
+                : (Math.abs(v) >= 1000 ? (v/10000).toFixed(1).replace(/\.0$/, '') + '万' : Math.round(v) + '');
   const vals = ms.map(o => metricVal(o, m));
-  const cost = (m === 'sales') ? ms.map(o => o.c) : null;
+  const cost = null;
   const nums = vals.filter(v => v !== null && !isNaN(v)).concat(cost || []);
   let maxV = Math.max(0, ...nums), minV = Math.min(0, ...nums);
   if (maxV === minV){ maxV = 1; }
@@ -534,13 +529,14 @@ function renderChart(c){
     if (v > hv){ hv = v; hi = i; }
     if (v < lv){ lv = v; lo = i; }
   });
+  const shortDate = o => o.full.replace('年', '/').replace('月', '').replace(/-/g, '/');
   if (hi >= 0){
     const tx = Math.min(W - PR - 30, Math.max(PL + 20, X(hi)));
-    svg += '<text x="' + tx + '" y="' + (Y(hv) - 8) + '" class="lcp">' + fmtV(hv) + '</text>';
+    svg += '<text x="' + tx + '" y="' + (Y(hv) - 8) + '" class="lcp">' + shortDate(ms[hi]) + ' ' + fmtV(hv) + '</text>';
   }
   if (lo >= 0 && lo !== hi){
     const tx = Math.min(W - PR - 30, Math.max(PL + 20, X(lo)));
-    svg += '<text x="' + tx + '" y="' + (Y(lv) + 16) + '" class="lcp">' + fmtV(lv) + '</text>';
+    svg += '<text x="' + tx + '" y="' + (Y(lv) + 16) + '" class="lcp">' + shortDate(ms[lo]) + ' ' + fmtV(lv) + '</text>';
   }
 
   const ticks = Math.min(6, ms.length);
@@ -556,8 +552,8 @@ function renderChart(c){
 
   if (info){
     const peak = hi >= 0 ? ms[hi] : ms[0];
-    info.innerHTML = '指标：<b>' + metricName(m) + '</b>　峰值：<b>' + peak.full + ' ' + metricTxt(peak, m) +
-      '</b>　点数据点看当期明细' + (m === 'sales' ? '　<span style="color:#9ca3af">红=销售额，灰虚线=成本</span>' : '');
+    info.innerHTML = '指标：<b>' + metricName(m) + '</b>　峰值：<b>' + peak.full + ' ' + fmtV(metricVal(peak, m)) +
+      '</b>　点数据点看当期明细' + (m === 'sales' ? '　<span style="color:#9ca3af">单位：万元</span>' : '');
   }
 }
 
@@ -595,10 +591,17 @@ function periodFor(kind){
 }
 
 function renderCompare(){
-  const cfg = [['近 12 个月','roll'], ['今年（财年）','ytd'], ['去年（财年）','last'], ['全部','all']];
+  const excl = !annualIncluded();
+  const a = ymd(state.from), b = ymd(state.to);
+  const rows = [['本期', state.from, state.to]];
+  for (let k = 1; k <= 2; k++){
+    const f = toInt(a.y - k, a.m, a.d), t = toInt(b.y - k, b.m, b.d);
+    if (t < D.meta.minDate) continue;
+    rows.push([k === 1 ? '去年同期' : '前年同期', Math.max(f, D.meta.minDate), t]);
+  }
   let html = '<thead><tr><th>区间</th><th>销售额</th><th>成本</th><th>利润</th><th>毛利率</th><th>退换率</th></tr></thead><tbody>';
-  for (const [name, k] of cfg){
-    const [f, t] = periodFor(k); const c = calc(f, t, !annualIncluded());
+  for (const [name, f, t] of rows){
+    const c = calc(f, t, excl);
     html += '<tr><td>' + name + '<div style="color:#9ca3af;font-size:11px">' + fmtDate(f) + ' ~ ' + fmtDate(t) + '</div></td>' +
       '<td>' + fmtShort(c.sales) + '</td><td>' + fmtShort(c.cost) + '</td>' +
       '<td style="color:' + (c.profit>=0?'#0f766e':'#b91c1c') + '">' + fmtShort(c.profit) + '</td>' +
@@ -606,15 +609,6 @@ function renderCompare(){
       '<td>' + (c.rateX===null?'—':pct(c.rateX)) + '</td></tr>';
   }
   document.getElementById('cmp').innerHTML = html + '</tbody>';
-}
-
-function ledgerAmtFor(name){
-  if (!D.ledger) return null;
-  for (const r of D.ledger.rows){
-    const L = r[0];
-    if (name === L || name.indexOf(L) >= 0 || L.indexOf(name) >= 0) return r[1];
-  }
-  return null;
 }
 
 function renderTopCust(c){
@@ -768,15 +762,14 @@ function renderAR(){
 function renderModelReturn(c){
   const rows = [];
   c.byM.forEach((v, i) => {
-    if (v.gross >= 5000 && v.ret > 0) rows.push([M[i] || ('款' + i), v.ret / v.gross, v.ret, v.gross]);
+    if (v.qtyG >= 10 && v.qtyR > 0) rows.push([M[i] || ('款' + i), v.qtyG, v.qtyR, v.qtyR / v.qtyG]);
   });
-  rows.sort((a, b) => b[1] - a[1]);
-  let html = '<thead><tr><th>款号</th><th>退货率</th><th>退货额</th><th>发货额</th></tr></thead><tbody>';
+  rows.sort((a, b) => b[3] - a[3]);
+  let html = '<thead><tr><th>款号</th><th>销售件数</th><th>退换件数</th><th>退换率</th></tr></thead><tbody>';
   if (!rows.length) html += '<tr><td colspan="4" style="color:#9ca3af">本区间没有满足条件的款</td></tr>';
   rows.slice(0, 10).forEach(r => {
-    html += '<tr><td>' + r[0] + '</td>' +
-      '<td style="font-weight:600;color:' + (r[1] >= 0.3 ? '#b91c1c' : '#111827') + '">' + (r[1]*100).toFixed(1) + '%</td>' +
-      '<td>' + fmtInt(r[2]) + '</td><td>' + fmtInt(r[3]) + '</td></tr>';
+    html += '<tr><td>' + r[0] + '</td><td>' + Math.round(r[1]) + '</td><td>' + Math.round(r[2]) + '</td>' +
+      '<td style="font-weight:600;color:' + (r[3] >= 0.3 ? '#b91c1c' : '#111827') + '">' + (r[3]*100).toFixed(1) + '%</td></tr>';
   });
   document.getElementById('model-return').innerHTML = html + '</tbody>';
 }
@@ -838,7 +831,6 @@ function bind(){
       '　件数 ' + Math.round(o.q) + '　客单价 ' + aov + '　退换率 ' + rate;
   });
   document.querySelectorAll('.mchip').forEach(b => b.addEventListener('click', function(){ setChartMetric(b.dataset.m); }));
-  document.querySelectorAll('.kpi.sel').forEach(card => card.addEventListener('click', function(){ setChartMetric(card.dataset.m); }));
 }
 
 function updateMeta(){
