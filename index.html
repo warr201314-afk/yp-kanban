@@ -162,7 +162,6 @@
     <button class="tab" data-p="roll">近12月</button>
     <button class="tab" data-p="h6">近半年</button>
     <button class="tab" data-p="m3">近3月</button>
-    <button class="tab on" data-p="m1">近1月</button>
     <button class="tab" data-p="cm" title="数据最新月份">本月</button>
     <button class="tab" data-p="pm" title="数据最新月份的上一个月">上月</button>
     <button class="tab" data-p="all">全部</button>
@@ -282,7 +281,7 @@ const fmtBar = n => {
 };
 const pct = n => (n*100).toFixed(1) + '%';
 
-let state = {from:0, to:0, preset:'m1'};
+let state = {from:0, to:0, preset:'pm'};
 
 function annualIncluded(){
   const p = state.preset;
@@ -746,7 +745,7 @@ function startUI(){
   const f = document.getElementById('from'), t = document.getElementById('to');
   f.min = t.min = fmtDate(D.meta.minDate); f.max = t.max = fmtDate(D.meta.maxDate);
   bind();
-  applyPreset((state && state.preset && state.preset !== 'custom') ? state.preset : 'm1');
+  applyPreset((state && state.preset && state.preset !== 'custom') ? state.preset : 'pm');
 }
 
 function init(){
@@ -987,7 +986,7 @@ init();
       updateMeta();
       var df = document.getElementById('from'), dt = document.getElementById('to');
       if (df && dt){ df.min = dt.min = fmtDate(data.meta.minDate); df.max = dt.max = fmtDate(data.meta.maxDate); }
-      var preset = (state && state.preset && state.preset !== 'custom') ? state.preset : 'm1';
+      var preset = (state && state.preset && state.preset !== 'custom') ? state.preset : 'pm';
       applyPreset(preset);
       saveLocal(data);
       setStatus('已同步 · 销售 ' + data.meta.salesRows.toLocaleString('zh-CN') + ' 行 · ' + new Date().toLocaleTimeString('zh-CN', {hour: '2-digit', minute: '2-digit'}));
