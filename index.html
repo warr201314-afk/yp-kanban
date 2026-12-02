@@ -211,7 +211,7 @@
 
   <div class="warnbar" id="warn" style="display:none"></div>
 
-  <div class="sec-title"><h2>客户应收账款</h2><span class="hint" id="ar-hint">所有有待结的客户，按差额降序</span></div>
+  <div class="sec-title"><h2><span id="ar-title">客户应收账款</span></h2><span class="hint" id="ar-hint">所有有待结的客户，按差额降序</span></div>
   <div class="card">
     <div class="twrap"><table id="ar-table"></table></div>
     <div class="chartinfo" id="ar-info"></div>
@@ -224,8 +224,8 @@
     3. <b>今年 / 去年＝财年</b>：以除夕为分界（今年 2026-02-16 起，去年 2025-01-28～2026-02-15）；「近12月 / 近半年 / 近3月 / 近1月」按自然月和最近 12 个整月算。<br>
     4. 退换率 ＝ 退货 ÷ 发货，<b>不含阮可友、郭振海</b>；这两人按年度结算：出现集中退货（15 天内累计 ≥5 万）即结算末位点，再往前找上一次集中退货为起点，这段期间的销售额才算有效。<br>
     5. 客单价 ＝ 销售额 ÷ 件数（每件价）；括号里附每单件数和单数（同一客户同一天算一单）。<br>
-    6. 累计应收 ＝ 全部历史净销售额 − 已付款，<b>不随上方时间变化</b>；客户 TOP10 和热销款 TOP30 则完全跟随上方时间。<br>
-    7. 本期应收 ＝ 所选时间范围内的净销售额；实收 ＝ 时间范围内的回款（按表格<b>前面的日期</b>归类，不看实际支付日期）。<br>
+    6. 底部客户列表：选【上月】时直接读 Excel 总账的 应收（累计货款）/实收（已结）/差额（待结）；其他维度显示所选时间范围内各客户的净销售额。<br>
+
     8. <b>阮可友、郭振海</b>只在按年维度（今年/去年/近12月/全部）计入各项指标；按月维度（近1月/近3月/近半年）全部剔除。成本始终为全厂进货，所以月度利润仅供参考。<br>
     9. 客户退货率 TOP10 只统计发货额 ≥ 1,000 的客户，避免小额样本干扰；不含年度结算客户。期间退货若来自往年发货，退货率可能超过 100%。<br>
     <span id="foot"></span>
@@ -435,7 +435,7 @@ function render(){
   document.getElementById('v-ret').innerHTML = c.rateX === null ? '—' : pct(c.rateX);
   document.getElementById('d-ret').innerHTML = ppHTML(c.rateX, p ? p.rateX : null, true);
 
-  renderCompare(); renderTopModel(c); renderModelReturn(c); renderTopReturn(c); renderAR(); renderWarn(c);
+  renderCompare(); renderTopModel(c); renderModelReturn(c); renderTopReturn(c); renderAR(c); renderWarn(c);
 }
 
 let lastSeries = [];
@@ -719,35 +719,41 @@ function renderLedgerAR(){
   if (hint) hint.textContent = '已按 Excel 总账（' + fmtDate(D.ledger.start) + ' ~ ' + fmtDate(D.ledger.end) + '）逐户对齐；其他时间段按明细统计';
 }
 
-function renderAR(){
+function renderAR(c){
   const hint = document.getElementById('ar-hint');
-  let rows = [];
+  const titleEl = document.getElementById('ar-title');
   if (ledgerMatches()){
-    rows = D.ledger.rows.filter(r => r[2] > 0).map(r => ({name: r[0], recv: r[1], paid: r[3], due: r[2]}));
+    if (titleEl) titleEl.textContent = '客户应收账款';
     if (hint) hint.textContent = '按 Excel 总账（' + fmtDate(D.ledger.start) + ' ~ ' + fmtDate(D.ledger.end) + '），所有待结客户，按差额降序';
-  } else {
-    const cs = new Map(), cp = new Map();
-    for (const r of S){ if (r[0] <= state.to) cs.set(r[1], (cs.get(r[1]) || 0) + r[4]*r[5]); }
-    for (const p of (D.payments || [])){ if (p[0] <= state.to) cp.set(p[1], (cp.get(p[1]) || 0) + p[2]); }
-    for (let i = 0; i < P.length; i++){
-      const recv = cs.get(i) || 0, paid = cp.get(i) || 0, due = recv - paid;
-      if (due > 0) rows.push({name: P[i], recv: recv, paid: paid, due: due});
-    }
-    if (hint) hint.textContent = '截至所选时间末：应收＝累计净销售，实收＝累计回款，差额＝待结';
+    const rows = D.ledger.rows.filter(r => r[2] > 0).map(r => ({name: r[0], recv: r[1], paid: r[3], due: r[2]}));
+    rows.sort((a, b) => b.due - a.due);
+    let html = '<thead><tr><th>客户</th><th>应收</th><th>实收</th><th>差额</th></tr></thead><tbody>';
+    let sr = 0, sp = 0, sd = 0;
+    rows.forEach(r => {
+      sr += r.recv; sp += r.paid; sd += r.due;
+      html += '<tr><td>' + r.name + '</td><td>' + fmtInt(r.recv) + '</td><td>' + fmtInt(r.paid) +
+        '</td><td style="font-weight:600">' + fmtInt(r.due) + '</td></tr>';
+    });
+    html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtInt(sr) + '</td><td>' + fmtInt(sp) +
+      '</td><td>' + fmtInt(sd) + '</td></tr></tbody>';
+    document.getElementById('ar-table').innerHTML = html;
+    document.getElementById('ar-info').innerHTML = '待结客户 <b>' + rows.length + '</b> 家　应收合计 <b>' + fmtInt(sr) +
+      '</b>　实收合计 <b>' + fmtInt(sp) + '</b>　差额合计 <b>' + fmtInt(sd) + '</b>';
+    return;
   }
-  rows.sort((a, b) => b.due - a.due);
-  let html = '<thead><tr><th>客户</th><th>应收</th><th>实收</th><th>差额</th></tr></thead><tbody>';
-  let sr = 0, sp = 0, sd = 0;
+  if (titleEl) titleEl.textContent = '客户销售额';
+  if (hint) hint.textContent = '所选时间范围内各客户销售额（净），按销售额降序';
+  const rows = [...c.byP.entries()].map(([i, o]) => ({name: P[i], amt: o.amt}))
+    .filter(r => Math.abs(r.amt) >= 1).sort((a, b) => b.amt - a.amt);
+  let html = '<thead><tr><th>客户</th><th>销售额</th></tr></thead><tbody>';
+  let sum = 0;
   rows.forEach(r => {
-    sr += r.recv; sp += r.paid; sd += r.due;
-    html += '<tr><td>' + r.name + '</td><td>' + fmtInt(r.recv) + '</td><td>' + fmtInt(r.paid) +
-      '</td><td style="font-weight:600">' + fmtInt(r.due) + '</td></tr>';
+    sum += r.amt;
+    html += '<tr><td>' + r.name + '</td><td style="font-weight:600">' + fmtInt(r.amt) + '</td></tr>';
   });
-  html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtInt(sr) + '</td><td>' + fmtInt(sp) +
-    '</td><td>' + fmtInt(sd) + '</td></tr></tbody>';
+  html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtInt(sum) + '</td></tr></tbody>';
   document.getElementById('ar-table').innerHTML = html;
-  document.getElementById('ar-info').innerHTML = '待结客户 <b>' + rows.length + '</b> 家　应收合计 <b>' + fmtInt(sr) +
-    '</b>　实收合计 <b>' + fmtInt(sp) + '</b>　差额合计 <b>' + fmtInt(sd) + '</b>';
+  document.getElementById('ar-info').innerHTML = '按所选时间范围统计，共 <b>' + rows.length + '</b> 个客户，销售额合计 <b>' + fmtInt(sum) + '</b>';
 }
 
 function renderModelReturn(c){
