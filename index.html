@@ -410,8 +410,18 @@ function render(){
   const PN = {ytd:'今年', last:'去年', roll:'近12月', h6:'近半年', m3:'近3月', m1:'近1月', all:'全部', custom:'自定义'};
   document.getElementById('cust-period').textContent = '· ' + (PN[state.preset] || '');
 
-  document.getElementById('v-sales').innerHTML = fmtMoney(c.sales);
-  document.getElementById('d-sales').innerHTML = deltaHTML(c.sales, p ? p.sales : null, true);
+  const salesLabel = document.querySelector('.kpi[data-m="sales"] .label');
+  if (ledgerMatches()){
+    let due = 0;
+    D.ledger.rows.forEach(r => { due += r[2]; });
+    document.getElementById('v-sales').innerHTML = fmtMoney(due);
+    document.getElementById('d-sales').innerHTML = '<span class="flat">总账待结</span>';
+    if (salesLabel) salesLabel.innerHTML = '<i class="dot" style="background:#9f1239"></i>待结货款（总账）';
+  } else {
+    document.getElementById('v-sales').innerHTML = fmtMoney(c.sales);
+    document.getElementById('d-sales').innerHTML = deltaHTML(c.sales, p ? p.sales : null, true);
+    if (salesLabel) salesLabel.innerHTML = '<i class="dot" style="background:#9f1239"></i>销售额（净）';
+  }
 
   document.getElementById('v-cost').innerHTML = fmtMoney(c.cost);
   document.getElementById('d-cost').innerHTML = deltaHTML(c.cost, p ? p.cost : null, false);
