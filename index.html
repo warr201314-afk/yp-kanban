@@ -87,7 +87,14 @@
   .m .val{font-size:10px;color:#6b7280;height:14px;line-height:14px;white-space:nowrap;text-align:center}
   .m .mg{font-size:10px;font-variant-numeric:tabular-nums}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  @media(max-width:860px){.two{grid-template-columns:1fr}}
+  .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .lc{width:100%;height:auto;display:block}
+  .lc line.lc0{stroke:#e5e7eb;stroke-width:1.5}
+  .lcv{font-size:19px;fill:#9ca3af}
+  .lcp{font-size:21px;fill:#9f1239;font-weight:700;text-anchor:middle}
+  .lcx{font-size:19px;fill:#9ca3af;text-anchor:middle}
+  .chart.line{display:block}
+  @media(max-width:860px){.two{grid-template-columns:1fr} .three{grid-template-columns:1fr}}
   .rank{display:flex;flex-direction:column;gap:11px;margin-top:4px}
   .rk{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;font-size:13px}
   .rk .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -207,22 +214,19 @@
   <div class="sec-title"><h2>同期对照</h2><span class="hint">同样的口径，换个时间看</span></div>
   <div class="card"><div class="twrap"><table id="cmp"></table></div></div>
 
-  <div class="two" style="margin-top:18px">
-    <div>
-      <div class="sec-title"><h2><span id="cust-label">客户销售额 TOP10</span><span id="cust-period" class="ptag"></span></h2><span class="hint" id="cust-hint">按销售额，小字为件数与均价</span></div>
-      <div class="card"><div class="rank" id="top-cust"></div>
-        <div class="sub" id="recv-note" style="margin-top:14px;line-height:1.8"></div></div>
-      <div class="sec-title" style="margin-top:18px"><h2>客户退货率 TOP10</h2><span class="hint">退货 ÷ 发货，仅统计发货额 ≥ 1,000；含往年订单退货时可能超 100%</span></div>
-      <div class="card"><div class="twrap"><table id="top-return"></table></div></div>
-    </div>
+  <div class="three" style="margin-top:18px">
     <div><div class="sec-title"><h2>热销款 TOP30</h2><span class="hint">按销售件数，默认展开前 10</span></div>
       <div class="card"><div class="twrap"><table id="top-model"></table></div>
         <button class="morebtn" id="model-more">展开全部 30 款 ▼</button></div></div>
+    <div><div class="sec-title"><h2>单款退货率 TOP10</h2><span class="hint">退货 ÷ 发货，仅统计发货额 ≥ 5,000</span></div>
+      <div class="card"><div class="twrap"><table id="model-return"></table></div></div></div>
+    <div><div class="sec-title"><h2>客户退货率 TOP10</h2><span class="hint">退货 ÷ 发货，仅统计发货额 ≥ 1,000</span></div>
+      <div class="card"><div class="twrap"><table id="top-return"></table></div></div></div>
   </div>
 
   <div class="warnbar" id="warn" style="display:none"></div>
 
-  <div class="sec-title"><h2>客户应收账款</h2><span class="hint" id="ar-hint">所选时间范围内每个客户的本期应收与实收，按应收降序；按月维度不含阮可友/郭振海，按年维度才显示</span></div>
+  <div class="sec-title"><h2>客户应收账款</h2><span class="hint" id="ar-hint">所有有待结的客户，按差额降序</span></div>
   <div class="card">
     <div class="twrap"><table id="ar-table"></table></div>
     <div class="chartinfo" id="ar-info"></div>
@@ -351,8 +355,9 @@ function calc(from, to, excl){
     p.amt += amt*sign; p.qty += q*sign;
     if (sign>0) p.gross += amt; else p.ret += amt;
     if (r[2] >= 0){
-      if (!byM.has(r[2])) byM.set(r[2], {amt:0, qty:0});
+      if (!byM.has(r[2])) byM.set(r[2], {amt:0, qty:0, gross:0, ret:0});
       const mo = byM.get(r[2]); mo.amt += amt*sign; mo.qty += q*sign;
+      if (sign > 0) mo.gross += amt; else mo.ret += amt;
     }
   }
   for (const r of B){ if (r[0] < from || r[0] > to) continue; cost += r[3]*r[4]; }
@@ -408,7 +413,7 @@ function render(){
   const pr = prevRange();
   const p = pr ? calc(pr[0], pr[1], excl) : null;
   const PN = {ytd:'今年', last:'去年', roll:'近12月', h6:'近半年', m3:'近3月', m1:'近1月', all:'全部', custom:'自定义'};
-  document.getElementById('cust-period').textContent = '· ' + (PN[state.preset] || '');
+  (() => { const el = document.getElementById('cust-period'); if (el) el.textContent = '· ' + (PN[state.preset] || ''); })();
 
   const salesLabel = document.querySelector('.kpi[data-m="sales"] .label');
   if (ledgerMatches()){
@@ -445,7 +450,7 @@ function render(){
   document.getElementById('v-ret').innerHTML = c.rateX === null ? '—' : pct(c.rateX);
   document.getElementById('d-ret').innerHTML = ppHTML(c.rateX, p ? p.rateX : null, true);
 
-  renderChart(c); renderCompare(); renderTopCust(c); renderTopModel(c); renderTopReturn(c); renderRecvNote(); renderAR(); renderWarn(c);
+  renderChart(c); renderCompare(); renderTopModel(c); renderModelReturn(c); renderTopReturn(c); renderAR(); renderWarn(c);
 }
 
 let lastSeries = [];
@@ -485,53 +490,74 @@ function renderChart(c){
   const info = document.getElementById('chart-info');
   lastSeries = ms;
   if (!ms.length){ box.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:20px">当前区间没有数据</div>'; if (info) info.textContent = ''; return; }
-  const maxD = ymd(D.meta.maxDate);
-  box.className = 'chart' + (ms.length <= 31 && window.innerWidth >= 760 ? ' fit' : '');
   const m = chartMetric;
-  const dual = (m === 'sales');
+  const fmtV = v => (m === 'margin' || m === 'return') ? (v*100).toFixed(1) + '%'
+                : (m === 'qty' ? Math.round(v) + '件' : fmtBar(v));
   const vals = ms.map(o => metricVal(o, m));
-  const absMax = Math.max(...ms.map((o, i) => Math.abs(vals[i] || 0)), 1);
-  const max = dual ? Math.max(...ms.map(o => Math.max(o.s, o.c)), 1) : absMax;
-  const step = res.daily ? (window.innerWidth < 640 ? 2 : 1) : 1;
-  const showVal = ms.length <= 40;
+  const cost = (m === 'sales') ? ms.map(o => o.c) : null;
+  const nums = vals.filter(v => v !== null && !isNaN(v)).concat(cost || []);
+  let maxV = Math.max(0, ...nums), minV = Math.min(0, ...nums);
+  if (maxV === minV){ maxV = 1; }
+  const W = 1000, H = 320, PL = 52, PR = 18, PT = 34, PB = 34;
+  const span = (maxV - minV) || 1;
+  const X = i => PL + (ms.length === 1 ? (W - PL - PR) / 2 : i * (W - PL - PR) / (ms.length - 1));
+  const Y = v => PT + (maxV - v) / span * (H - PT - PB);
 
-  box.innerHTML = ms.map((o, i) => {
-    const partial = (!res.daily && o.y === maxD.y && o.m === maxD.m) ? '*' : '';
-    const label = res.daily ? (i % step === 0 ? o.label : '') : (o.label + partial);
+  let svg = '<svg class="lc" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">';
+  svg += '<text x="6" y="' + (Y(maxV) + 4) + '" class="lcv">' + fmtV(maxV) + '</text>';
+  svg += '<line x1="' + PL + '" y1="' + Y(0) + '" x2="' + (W - PR) + '" y2="' + Y(0) + '" class="lc0"/>';
+  if (minV < 0) svg += '<text x="6" y="' + (Y(minV) + 4) + '" class="lcv">' + fmtV(minV) + '</text>';
+
+  function path(arr, color, dash){
+    let d = '', started = false;
+    arr.forEach((v, i) => {
+      if (v === null || isNaN(v)){ started = false; return; }
+      d += (started ? ' L' : ' M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1);
+      started = true;
+    });
+    if (!d) return '';
+    return '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2.4"' + (dash ? ' stroke-dasharray="5 4"' : '') + '/>';
+  }
+
+  if (cost) svg += path(cost, '#7c8899', true);
+  svg += path(vals, '#9f1239', false);
+
+  ms.forEach((o, i) => {
     const v = vals[i];
-    let bars = '', txt = '';
-    if (dual){
-      const hs = Math.max(1, Math.round(Math.abs(o.s) / max * 150));
-      const hc = Math.max(1, Math.round(o.c / max * 150));
-      const mo = (!res.daily && o.s > 0) ? (o.s - o.c) / o.s : null;
-      const color = mo === null ? '#9ca3af' : (mo >= 0 ? '#0f766e' : '#b91c1c');
-      txt = res.daily ? '' : (mo === null ? '—' : (mo < 0 ? '亏' : (mo*100).toFixed(0) + '%'));
-      bars = '<div class="bars"><div class="bar s" style="height:' + hs + 'px"></div>' +
-             '<div class="bar c" style="height:' + hc + 'px"></div></div>' +
-             '<div class="mg" style="color:' + color + '">' + txt + '</div>';
-    } else {
-      const h = Math.max(1, Math.round(Math.abs(v || 0) / max * 150));
-      let color = '#9f1239';
-      if (m === 'cost') color = '#7c8899';
-      if ((m === 'profit' || m === 'margin') && v !== null) color = (v >= 0 ? '#9f1239' : '#0f766e');
-      bars = '<div class="bars"><div class="bar" style="height:' + h + 'px;background:' + color + '"></div></div>' +
-             '<div class="mg" style="color:#9ca3af">' + (showVal ? '' : '') + '</div>';
-    }
-    const vAbs = Math.abs(metricVal(o, m) || 0);
-    const showThis = showVal && (ms.length <= 14 || vAbs >= max * 0.03);
-    const val = '<div class="val">' + (showThis ? metricTxt(o, m) : '') + '</div>';
-    const title = o.full + '　销售 ' + fmtShort(o.s) + '　成本 ' + fmtShort(o.c) +
-                  '　利润 ' + fmtShort(o.s - o.c) + '　件数 ' + Math.round(o.q);
-    return '<div class="m" data-i="' + i + '" title="' + title + '">' + val + bars +
-      '<div class="lbl">' + label + '</div></div>';
-  }).join('');
+    if (v === null || isNaN(v)) return;
+    svg += '<circle class="dot" data-i="' + i + '" cx="' + X(i) + '" cy="' + Y(v) + '" r="3.2" fill="#9f1239" stroke="#fff" stroke-width="1"/>';
+  });
+
+  let hi = -1, lo = -1, hv = -Infinity, lv = Infinity;
+  vals.forEach((v, i) => {
+    if (v === null || isNaN(v)) return;
+    if (v > hv){ hv = v; hi = i; }
+    if (v < lv){ lv = v; lo = i; }
+  });
+  if (hi >= 0){
+    const tx = Math.min(W - PR - 30, Math.max(PL + 20, X(hi)));
+    svg += '<text x="' + tx + '" y="' + (Y(hv) - 8) + '" class="lcp">' + fmtV(hv) + '</text>';
+  }
+  if (lo >= 0 && lo !== hi){
+    const tx = Math.min(W - PR - 30, Math.max(PL + 20, X(lo)));
+    svg += '<text x="' + tx + '" y="' + (Y(lv) + 16) + '" class="lcp">' + fmtV(lv) + '</text>';
+  }
+
+  const ticks = Math.min(6, ms.length);
+  for (let k = 0; k < ticks; k++){
+    const i = Math.round(k * (ms.length - 1) / Math.max(1, ticks - 1));
+    const o = ms[i];
+    if (!o) continue;
+    svg += '<text x="' + X(i) + '" y="' + (H - 10) + '" class="lcx">' + (o.label || '') + '</text>';
+  }
+  svg += '</svg>';
+  box.className = 'chart line';
+  box.innerHTML = svg;
 
   if (info){
-    let peak = ms[0], pv = Math.abs(metricVal(ms[0], m) || 0);
-    ms.forEach(o => { const x = Math.abs(metricVal(o, m) || 0); if (x > pv){ pv = x; peak = o; } });
+    const peak = hi >= 0 ? ms[hi] : ms[0];
     info.innerHTML = '指标：<b>' + metricName(m) + '</b>　峰值：<b>' + peak.full + ' ' + metricTxt(peak, m) +
-      '</b>　点柱子看当月/当天明细';
-    if (box.scrollWidth > box.clientWidth + 4) info.innerHTML += '　<span style="color:#9ca3af">← 左右滑动 →</span>';
+      '</b>　点数据点看当期明细' + (m === 'sales' ? '　<span style="color:#9ca3af">红=销售额，灰虚线=成本</span>' : '');
   }
 }
 
@@ -572,7 +598,7 @@ function renderCompare(){
   const cfg = [['近 12 个月','roll'], ['今年（财年）','ytd'], ['去年（财年）','last'], ['全部','all']];
   let html = '<thead><tr><th>区间</th><th>销售额</th><th>成本</th><th>利润</th><th>毛利率</th><th>退换率</th></tr></thead><tbody>';
   for (const [name, k] of cfg){
-    const [f, t] = periodFor(k); const c = calc(f, t);
+    const [f, t] = periodFor(k); const c = calc(f, t, !annualIncluded());
     html += '<tr><td>' + name + '<div style="color:#9ca3af;font-size:11px">' + fmtDate(f) + ' ~ ' + fmtDate(t) + '</div></td>' +
       '<td>' + fmtShort(c.sales) + '</td><td>' + fmtShort(c.cost) + '</td>' +
       '<td style="color:' + (c.profit>=0?'#0f766e':'#b91c1c') + '">' + fmtShort(c.profit) + '</td>' +
@@ -709,37 +735,50 @@ function renderLedgerAR(){
 }
 
 function renderAR(){
-  if (ledgerMatches()){ renderLedgerAR(); return; }
   const hint = document.getElementById('ar-hint');
-  if (hint) hint.textContent = '所选时间范围内每个客户的本期应收与实收，按应收降序；按月维度不含阮可友/郭振海，按年维度才显示';
-  const from = state.from, to = state.to, n = P.length;
-  const sales = new Array(n).fill(0), pays = new Array(n).fill(0);
-  for (const r of S){ if (r[0] >= from && r[0] <= to) sales[r[1]] += r[4]*r[5]; }
-  for (const p of (D.payments || [])){ if (p[0] >= from && p[0] <= to) pays[p[1]] += p[2]; }
-  const rows = [];
-  const showAnnual = ['ytd','last','roll','all'].indexOf(state.preset) >= 0;
-  for (let i = 0; i < n; i++){
-    const isAnn = ANNUAL.has(P[i]);
-    if (isAnn && !showAnnual) continue;
-    const active = Math.abs(sales[i]) >= 1 || Math.abs(pays[i]) >= 1;
-    if (!active && !isAnn) continue;
-    rows.push({name: P[i], annual: isAnn,
-               s: (isAnn && Math.abs(sales[i]) < 1) ? null : sales[i],
-               p: (isAnn && Math.abs(pays[i]) < 1) ? null : pays[i]});
+  let rows = [];
+  if (ledgerMatches()){
+    rows = D.ledger.rows.filter(r => r[2] > 0).map(r => ({name: r[0], recv: r[1], paid: r[3], due: r[2]}));
+    if (hint) hint.textContent = '按 Excel 总账（' + fmtDate(D.ledger.start) + ' ~ ' + fmtDate(D.ledger.end) + '），所有待结客户，按差额降序';
+  } else {
+    const cs = new Map(), cp = new Map();
+    for (const r of S){ if (r[0] <= state.to) cs.set(r[1], (cs.get(r[1]) || 0) + r[4]*r[5]); }
+    for (const p of (D.payments || [])){ if (p[0] <= state.to) cp.set(p[1], (cp.get(p[1]) || 0) + p[2]); }
+    for (let i = 0; i < P.length; i++){
+      const recv = cs.get(i) || 0, paid = cp.get(i) || 0, due = recv - paid;
+      if (due > 0) rows.push({name: P[i], recv: recv, paid: paid, due: due});
+    }
+    if (hint) hint.textContent = '截至所选时间末：应收＝累计净销售，实收＝累计回款，差额＝待结';
   }
-  rows.sort((a, b) => (b.s || 0) - (a.s || 0) || (b.p || 0) - (a.p || 0));
-  let html = '<thead><tr><th>客户</th><th>本期应收</th><th>实收</th></tr></thead><tbody>';
-  let ss = 0, sp = 0;
+  rows.sort((a, b) => b.due - a.due);
+  let html = '<thead><tr><th>客户</th><th>应收</th><th>实收</th><th>差额</th></tr></thead><tbody>';
+  let sr = 0, sp = 0, sd = 0;
   rows.forEach(r => {
-    ss += r.s || 0; sp += r.p || 0;
-    html += '<tr><td>' + r.name + (r.annual ? '<span class="badge">年度结算</span>' : '') + '</td>' +
-      '<td>' + (r.s === null ? '' : fmtInt(r.s)) + '</td>' +
-      '<td>' + (r.p === null ? '' : fmtInt(r.p)) + '</td></tr>';
+    sr += r.recv; sp += r.paid; sd += r.due;
+    html += '<tr><td>' + r.name + '</td><td>' + fmtInt(r.recv) + '</td><td>' + fmtInt(r.paid) +
+      '</td><td style="font-weight:600">' + fmtInt(r.due) + '</td></tr>';
   });
-  html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtInt(ss) + '</td><td>' + fmtInt(sp) + '</td></tr></tbody>';
+  html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtInt(sr) + '</td><td>' + fmtInt(sp) +
+    '</td><td>' + fmtInt(sd) + '</td></tr></tbody>';
   document.getElementById('ar-table').innerHTML = html;
-  document.getElementById('ar-info').innerHTML = '本期应收 <b>' + fmtInt(ss) + '</b>　实收 <b>' + fmtInt(sp) +
-    '</b>　差额 <b>' + fmtInt(ss - sp) + '</b>　按所选时间范围统计，实收取表格前面的日期';
+  document.getElementById('ar-info').innerHTML = '待结客户 <b>' + rows.length + '</b> 家　应收合计 <b>' + fmtInt(sr) +
+    '</b>　实收合计 <b>' + fmtInt(sp) + '</b>　差额合计 <b>' + fmtInt(sd) + '</b>';
+}
+
+function renderModelReturn(c){
+  const rows = [];
+  c.byM.forEach((v, i) => {
+    if (v.gross >= 5000 && v.ret > 0) rows.push([M[i] || ('款' + i), v.ret / v.gross, v.ret, v.gross]);
+  });
+  rows.sort((a, b) => b[1] - a[1]);
+  let html = '<thead><tr><th>款号</th><th>退货率</th><th>退货额</th><th>发货额</th></tr></thead><tbody>';
+  if (!rows.length) html += '<tr><td colspan="4" style="color:#9ca3af">本区间没有满足条件的款</td></tr>';
+  rows.slice(0, 10).forEach(r => {
+    html += '<tr><td>' + r[0] + '</td>' +
+      '<td style="font-weight:600;color:' + (r[1] >= 0.3 ? '#b91c1c' : '#111827') + '">' + (r[1]*100).toFixed(1) + '%</td>' +
+      '<td>' + fmtInt(r[2]) + '</td><td>' + fmtInt(r[3]) + '</td></tr>';
+  });
+  document.getElementById('model-return').innerHTML = html + '</tbody>';
 }
 
 function renderWarn(c){
@@ -786,7 +825,7 @@ function bind(){
   });
   const chartEl = document.getElementById('chart');
   if (chartEl) chartEl.addEventListener('click', function(e){
-    const el = e.target.closest ? e.target.closest('.m') : null;
+    const el = e.target.closest ? (e.target.closest('.dot') || e.target.closest('.m')) : null;
     if (!el) return;
     const o = lastSeries[+el.dataset.i];
     if (!o) return;
