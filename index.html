@@ -196,16 +196,6 @@
       <div class="krow"><div class="value" style="font-size:24px" id="v-ret">—</div><div class="delta" id="d-ret"></div></div></div>
   </div>
 
-  <div class="sec-title"><h2>月度走势</h2><span class="hint">点上面任一指标，或点下面按钮切换走势</span></div>
-  <div class="card">
-    <div class="mchips" id="mchips">
-      <button class="mchip on" data-m="sales">销售额</button>
-      <button class="mchip" data-m="return">退换率</button>
-    </div>
-    <div class="chart" id="chart"></div>
-    <div class="chartinfo" id="chart-info"></div>
-  </div>
-
   <div class="sec-title"><h2>同期对照</h2><span class="hint">按所选时间，对比去年、前年同期</span></div>
   <div class="card"><div class="twrap"><table id="cmp"></table></div></div>
 
@@ -445,7 +435,7 @@ function render(){
   document.getElementById('v-ret').innerHTML = c.rateX === null ? '—' : pct(c.rateX);
   document.getElementById('d-ret').innerHTML = ppHTML(c.rateX, p ? p.rateX : null, true);
 
-  renderChart(c); renderCompare(); renderTopModel(c); renderModelReturn(c); renderTopReturn(c); renderAR(); renderWarn(c);
+  renderCompare(); renderTopModel(c); renderModelReturn(c); renderTopReturn(c); renderAR(); renderWarn(c);
 }
 
 let lastSeries = [];
@@ -475,7 +465,8 @@ function setChartMetric(m){
   chartMetric = m;
   document.querySelectorAll('.mchip').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   document.querySelectorAll('.kpi.sel').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-  if (D && D.meta && D.meta.maxDate) renderChart(calc(state.from, state.to, !annualIncluded()));
+  const box = document.getElementById('chart');
+  if (box && D && D.meta && D.meta.maxDate) renderChart(calc(state.from, state.to, !annualIncluded()));
 }
 
 function renderChart(c){
