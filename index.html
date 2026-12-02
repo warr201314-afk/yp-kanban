@@ -205,7 +205,7 @@
         <button class="morebtn" id="model-more">展开全部 30 款 ▼</button></div></div>
     <div><div class="sec-title"><h2>单款退换率 TOP10</h2><span class="hint">按件数，销售件数 ≥ 10</span></div>
       <div class="card"><div class="twrap"><table id="model-return"></table></div></div></div>
-    <div><div class="sec-title"><h2>客户退货率 TOP10</h2><span class="hint">退货 ÷ 发货，仅统计发货额 ≥ 1,000</span></div>
+    <div><div class="sec-title"><h2>客户退换率 TOP10</h2><span class="hint">退换件数 ÷ 拿货件数，拿货件数 ≥ 10</span></div>
       <div class="card"><div class="twrap"><table id="top-return"></table></div></div></div>
   </div>
 
@@ -222,12 +222,12 @@
     1. 销售额（净）＝ 发货金额 − 退货退款；件数同理。退货按备注含「退货 / 退回」识别。<br>
     2. 成本 ＝ 同期进货支出（内胆、袖子、领子、马甲、加工费等），<b>不含</b>人工、房租、税费，也<b>没做</b>库存结转；毛利率 ＝（销售额 − 成本）÷ 销售额，其中「利润」是经营差额，单月会被备货节奏带偏。<br>
     3. <b>今年 / 去年＝财年</b>：以除夕为分界（今年 2026-02-16 起，去年 2025-01-28～2026-02-15）；「近12月 / 近半年 / 近3月 / 近1月」按自然月和最近 12 个整月算。<br>
-    4. 退换率 ＝ 退货 ÷ 发货，<b>不含阮可友、郭振海</b>；这两人按年度结算：出现集中退货（15 天内累计 ≥5 万）即结算末位点，再往前找上一次集中退货为起点，这段期间的销售额才算有效。<br>
+    4. 退换率 ＝ 退货件数 ÷ 拿货件数，<b>不含阮可友、郭振海</b>；这两人按年度结算：出现集中退货（15 天内累计 ≥5 万）即结算末位点，再往前找上一次集中退货为起点，这段期间的销售额才算有效。<br>
     5. 客单价 ＝ 销售额 ÷ 件数（每件价）；括号里附每单件数和单数（同一客户同一天算一单）。<br>
     6. 底部客户列表：选【上月】时直接读 Excel 总账的 应收（累计货款）/实收（已结）/差额（待结）；其他维度显示所选时间范围内各客户的净销售额。<br>
 
     8. <b>阮可友、郭振海</b>只在按年维度（今年/去年/近12月/全部）计入各项指标；按月维度（近1月/近3月/近半年）全部剔除。成本始终为全厂进货，所以月度利润仅供参考。<br>
-    9. 客户退货率 TOP10 只统计发货额 ≥ 1,000 的客户，避免小额样本干扰；不含年度结算客户。期间退货若来自往年发货，退货率可能超过 100%。<br>
+    9. 客户退换率 TOP10 按件数计算，只统计拿货件数 ≥ 10 的客户；不含年度结算客户。期间退货若来自往年发货，退换率可能超过 100%。<br>
     <span id="foot"></span>
   </div>
 </div>
@@ -240,7 +240,7 @@ function setData(d){
   let g = 0, r = 0;
   for (const x of S){
     if (ANNUAL.has(P[x[1]])) continue;
-    if (x[5] > 0) g += x[4]; else r += x[4];
+    if (x[5] > 0) g += x[3]; else r += x[3];
   }
   OVERALL_RATE_X = g ? r/g : 0;
 }
@@ -323,7 +323,7 @@ function series(from, to){
 
 function calc(from, to, excl){
   let gross=0, ret=0, qty=0, cost=0;
-  let grossX=0, retX=0, rowsX=0, rowsRetX=0;
+  let grossX=0, retX=0, rowsX=0, rowsRetX=0, qtyGX=0, qtyRX=0;
   const orderSet = new Set();
   const byP = new Map(), byM = new Map();
   for (const r of S){
@@ -333,12 +333,12 @@ function calc(from, to, excl){
     if (sign > 0){ gross += amt; qty += q; orderSet.add(r[1] + '|' + r[0]); } else { ret += amt; qty -= q; }
     if (!ANNUAL.has(P[r[1]])){
       rowsX++;
-      if (sign > 0) grossX += amt; else { retX += amt; rowsRetX++; }
+      if (sign > 0){ grossX += amt; qtyGX += q; } else { retX += amt; qtyRX += q; rowsRetX++; }
     }
-    if (!byP.has(r[1])) byP.set(r[1], {amt:0, gross:0, ret:0, qty:0});
+    if (!byP.has(r[1])) byP.set(r[1], {amt:0, gross:0, ret:0, qty:0, qtyG:0, qtyR:0});
     const p = byP.get(r[1]);
     p.amt += amt*sign; p.qty += q*sign;
-    if (sign>0) p.gross += amt; else p.ret += amt;
+    if (sign>0){ p.gross += amt; p.qtyG += q; } else { p.ret += amt; p.qtyR += q; }
     if (r[2] >= 0){
       if (!byM.has(r[2])) byM.set(r[2], {amt:0, qty:0, gross:0, ret:0, qtyG:0, qtyR:0});
       const mo = byM.get(r[2]); mo.amt += amt*sign; mo.qty += q*sign;
@@ -350,7 +350,7 @@ function calc(from, to, excl){
   const orders = orderSet.size;
   return {from, to, gross, ret, sales, qty, cost, profit, orders,
           aov: orders ? sales/orders : null,
-          rateX: grossX ? retX/grossX : null,
+          rateX: qtyGX ? qtyRX/qtyGX : null,
           rowsRateX: rowsX ? rowsRetX/rowsX : null,
           grossX, retX,
           margin: sales > 0 ? profit/sales : null, byP, byM};
@@ -634,89 +634,21 @@ function renderTopCust(c){
 }
 
 function renderTopReturn(c){
-  const rows = [...c.byP.entries()].map(([i,o]) => [P[i], o.gross || 0, o.ret || 0, ANNUAL.has(P[i])])
-    .filter(a => !a[3] && a[1] >= 1000 && a[2] > 0)
-    .map(a => [a[0], a[1], a[2], a[2]/a[1]])
-    .sort((a,b)=> b[3]-a[3]).slice(0, 10);
-  let html = '<thead><tr><th>客户</th><th>退货率</th><th>退货额</th><th>发货额</th></tr></thead><tbody>';
+  const rows = [...c.byP.entries()].map(([i, o]) => [P[i], o.qtyG || 0, o.qtyR || 0, ANNUAL.has(P[i])])
+    .filter(a => !a[3] && a[1] >= 10 && a[2] > 0)
+    .sort((a, b) => (b[2]/b[1]) - (a[2]/a[1])).slice(0, 10);
+  let html = '<thead><tr><th>客户</th><th>拿货件数</th><th>退换件数</th><th>退换率</th></tr></thead><tbody>';
   if (!rows.length) html += '<tr><td colspan="4" style="color:#9ca3af">本区间没有满足条件的客户</td></tr>';
   rows.forEach(r => {
-    html += '<tr><td>' + r[0] + '</td>' +
-      '<td style="font-weight:600;color:' + (r[3] >= 0.3 ? '#b91c1c' : '#111827') + '">' + (r[3]*100).toFixed(1) + '%</td>' +
-      '<td>' + fmtShort(r[2]) + '</td><td>' + fmtShort(r[1]) + '</td></tr>';
+    const rate = r[2]/r[1];
+    html += '<tr><td>' + r[0] + '</td><td>' + Math.round(r[1]) + '</td><td>' + Math.round(r[2]) + '</td>' +
+      '<td style="font-weight:600;color:' + (rate >= 0.3 ? '#b91c1c' : '#111827') + '">' + (rate*100).toFixed(1) + '%</td></tr>';
   });
   document.getElementById('top-return').innerHTML = html + '</tbody>';
 }
 
-function renderTopModel(c){
-  const arr = [...c.byM.entries()].map(([i,o]) => [M[i], o.qty, o.amt])
-    .sort((a,b)=> (b[1]-a[1]) || (b[2]-a[2])).slice(0, 30);
-  let html = '<thead><tr><th>款号</th><th>件数</th><th>销售额</th><th>均价</th></tr></thead><tbody>';
-  arr.forEach((a, i) => {
-    html += '<tr class="' + (i >= 10 ? 'more hide' : '') + '"><td>' + a[0] + '</td><td>' + Math.round(a[1]) +
-      '</td><td>' + fmtShort(a[2]) + '</td>' +
-      '<td>' + (a[1] > 0 ? Math.round(a[2]/a[1]).toLocaleString('zh-CN') : '—') + '</td></tr>';
-  });
-  document.getElementById('top-model').innerHTML = html + '</tbody>';
-  const btn = document.getElementById('model-more');
-  if (arr.length > 10){
-    btn.style.display = 'block';
-    btn.textContent = '展开全部 ' + arr.length + ' 款 ▼';
-    btn.classList.remove('open');
-  } else {
-    btn.style.display = 'none';
-  }
-}
-
-function renderRecvNote(){
-  let total = 0, ann = 0; const parts = [];
-  for (const r of D.recv){
-    total += r[3];
-    if (ANNUAL.has(r[0])) ann += r[3];
-  }
-  for (const st of (D.settlement || [])){
-    const rec = D.recv.find(x => x[0] === st.party);
-    const bal = rec ? rec[3] : 0;
-    parts.push(st.party + '：结算期 ' + fmtDate(st.start) + ' 起，销售 ' + fmtShort(st.sales) +
-      '、月均 ' + (st.avg/10000).toFixed(1) + '万，应收 ' + fmtShort(bal));
-  }
-  let head;
-  if (ledgerMatches()){
-    let due = 0;
-    D.ledger.rows.forEach(r => { due += r[2]; });
-    head = '总账待结 <b style="color:#111827">' + fmtInt(due) + '</b>（按 Excel 总账 ' +
-      fmtDate(D.ledger.start) + ' ~ ' + fmtDate(D.ledger.end) + '）';
-  } else {
-    head = '累计应收 <b style="color:#111827">' + fmtShort(total) + '</b>（全部历史净额 − 已付），其余客户 ' + fmtShort(total - ann);
-  }
-  document.getElementById('recv-note').innerHTML =
-    head + '。<br>' +
-    '<span style="color:#92400e">年度结算</span>（集中退货为节点、不计退换率；按月维度剔除，按年维度才纳入）：<br>' + parts.join('<br>');
-}
-
 function ledgerMatches(){
   return !!(D.ledger && state.preset === 'pm');
-}
-function ledgerMap(){
-  if (!ledgerMatches()) return null;
-  const m = {};
-  D.ledger.rows.forEach(r => { m[r[0]] = r[1]; });
-  return m;
-}
-function renderLedgerAR(){
-  const rows = D.ledger.rows.slice().sort((a, b) => b[1] - a[1]);
-  let html = '<thead><tr><th>客户</th><th>累计货款</th><th>待结货款</th><th>已结货款</th></tr></thead><tbody>';
-  let sc = 0, sd = 0, sp = 0;
-  rows.forEach(r => {
-    sc += r[1]; sd += r[2]; sp += r[3];
-    html += '<tr><td>' + r[0] + '</td><td>' + fmtInt(r[1]) + '</td><td>' + fmtInt(r[2]) + '</td><td>' + fmtInt(r[3]) + '</td></tr>';
-  });
-  html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtInt(sc) + '</td><td>' + fmtInt(sd) + '</td><td>' + fmtInt(sp) + '</td></tr></tbody>';
-  document.getElementById('ar-table').innerHTML = html;
-  document.getElementById('ar-info').innerHTML = '按 Excel <b>总账</b> 对齐：' + fmtDate(D.ledger.start) + ' ~ ' + fmtDate(D.ledger.end) +
-    '　累计货款 <b>' + fmtInt(sc) + '</b>　待结 <b>' + fmtInt(sd) + '</b>　已结 <b>' + fmtInt(sp) + '</b>';
-  const hint = document.getElementById('ar-hint');
-  if (hint) hint.textContent = '已按 Excel 总账（' + fmtDate(D.ledger.start) + ' ~ ' + fmtDate(D.ledger.end) + '）逐户对齐；其他时间段按明细统计';
 }
 
 function renderAR(c){
@@ -754,6 +686,20 @@ function renderAR(c){
   html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtInt(sum) + '</td></tr></tbody>';
   document.getElementById('ar-table').innerHTML = html;
   document.getElementById('ar-info').innerHTML = '按所选时间范围统计，共 <b>' + rows.length + '</b> 个客户，销售额合计 <b>' + fmtInt(sum) + '</b>';
+}
+
+function renderTopModel(c){
+  const arr = [...c.byM.entries()].map(([i, o]) => [M[i] || ('款' + i), o.qty || 0, o.amt || 0])
+    .filter(a => a[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 30);
+  let html = '<thead><tr><th>款号</th><th>件数</th><th>销售额</th><th>均价</th></tr></thead><tbody>';
+  arr.forEach((a, i) => {
+    const qty = Math.round(a[1]);
+    html += '<tr class="' + (i >= 10 ? 'more hide' : '') + '"><td>' + a[0] + '</td><td>' + qty + '</td>' +
+      '<td>' + fmtInt(a[2]) + '</td><td>' + (qty ? fmtInt(a[2] / qty) : '—') + '</td></tr>';
+  });
+  document.getElementById('top-model').innerHTML = html + '</tbody>';
+  const more = document.getElementById('model-more');
+  if (more){ more.classList.remove('open'); more.textContent = '展开全部 ' + arr.length + ' 款 ▼'; }
 }
 
 function renderModelReturn(c){
