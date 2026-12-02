@@ -139,7 +139,6 @@
     .twrap table{min-width:0;width:100%}
     #cmp{min-width:0}
     #cmp th:nth-child(3),#cmp td:nth-child(3){display:none}
-    #cmp th:nth-child(6),#cmp td:nth-child(6){display:none}
     #cmp td,#cmp th{white-space:nowrap}
     #cmp td:first-child{white-space:normal}
     #top-model th:nth-child(4),#top-model td:nth-child(4){display:none}
@@ -590,13 +589,14 @@ function renderCompare(){
     if (t < D.meta.minDate) continue;
     rows.push([k === 1 ? '去年同期' : '前年同期', Math.max(f, D.meta.minDate), t]);
   }
-  let html = '<thead><tr><th>区间</th><th>销售额</th><th>成本</th><th>利润</th><th>毛利率</th><th>退换率</th></tr></thead><tbody>';
+  let html = '<thead><tr><th>区间</th><th>销售额</th><th>销售件数</th><th>客单价</th><th>退换率</th></tr></thead><tbody>';
   for (const [name, f, t] of rows){
     const c = calc(f, t, excl);
+    const aov = c.qty ? Math.round(c.sales / c.qty) : null;
     html += '<tr><td>' + name + '<div style="color:#9ca3af;font-size:11px">' + fmtDate(f) + ' ~ ' + fmtDate(t) + '</div></td>' +
-      '<td>' + fmtShort(c.sales) + '</td><td>' + fmtShort(c.cost) + '</td>' +
-      '<td style="color:' + (c.profit>=0?'#0f766e':'#b91c1c') + '">' + fmtShort(c.profit) + '</td>' +
-      '<td>' + (c.margin===null?'—':pct(c.margin)) + '</td>' +
+      '<td>' + fmtShort(c.sales) + '</td>' +
+      '<td>' + Math.round(c.qty).toLocaleString('zh-CN') + '</td>' +
+      '<td>' + (aov === null ? '—' : aov.toLocaleString('zh-CN')) + '</td>' +
       '<td>' + (c.rateX===null?'—':pct(c.rateX)) + '</td></tr>';
   }
   document.getElementById('cmp').innerHTML = html + '</tbody>';
