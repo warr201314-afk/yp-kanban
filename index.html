@@ -216,6 +216,12 @@
     <div class="chartinfo" id="ar-info"></div>
   </div>
 
+  <div class="sec-title"><h2>成本看板 · 进货待结</h2><span class="hint">累计进货 − 已付货款 = 待结，不随时间筛选变化</span></div>
+  <div class="card">
+    <div class="twrap"><table id="sup-table"></table></div>
+    <div class="chartinfo" id="sup-info"></div>
+  </div>
+
   <div class="note">
     <b>口径说明</b><br>
     1. 销售额（净）＝ 发货金额 − 退货退款；件数同理。退货按备注含「退货 / 退回」识别。<br>
@@ -434,7 +440,7 @@ function render(){
   document.getElementById('v-ret').innerHTML = c.rateX === null ? '—' : pct(c.rateX);
   document.getElementById('d-ret').innerHTML = ppHTML(c.rateX, p ? p.rateX : null, true);
 
-  renderCompare(); renderTopModel(c); renderModelReturn(c); renderTopReturn(c); renderAR(c); renderWarn(c);
+  renderCompare(); renderTopModel(c); renderModelReturn(c); renderTopReturn(c); renderAR(c); renderSup(); renderWarn(c);
 }
 
 let lastSeries = [];
@@ -715,6 +721,23 @@ function renderModelReturn(c){
       '<td style="font-weight:600;color:' + (r[3] >= 0.3 ? '#b91c1c' : '#111827') + '">' + (r[3]*100).toFixed(1) + '%</td></tr>';
   });
   document.getElementById('model-return').innerHTML = html + '</tbody>';
+}
+
+function renderSup(){
+  const rows = (D.suprecv || []).filter(r => r[3] > 0).sort((a, b) => b[3] - a[3]);
+  let html = '<thead><tr><th>供应商</th><th>累计进货</th><th>已付</th><th>待结</th></tr></thead><tbody>';
+  let sn = 0, sp = 0, sd = 0;
+  rows.forEach(r => {
+    sn += r[1]; sp += r[2]; sd += r[3];
+    html += '<tr><td>' + r[0] + '</td><td>' + fmtInt(r[1]) + '</td><td>' + fmtInt(r[2]) +
+      '</td><td style="font-weight:600">' + fmtInt(r[3]) + '</td></tr>';
+  });
+  if (!rows.length) html += '<tr><td colspan="4" style="color:#9ca3af">没有待结的供应商</td></tr>';
+  html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtInt(sn) + '</td><td>' + fmtInt(sp) +
+    '</td><td>' + fmtInt(sd) + '</td></tr></tbody>';
+  document.getElementById('sup-table').innerHTML = html;
+  document.getElementById('sup-info').innerHTML = '待结供应商 <b>' + rows.length + '</b> 家　累计进货 <b>' + fmtInt(sn) +
+    '</b>　已付 <b>' + fmtInt(sp) + '</b>　待结合计 <b>' + fmtInt(sd) + '</b>';
 }
 
 function renderWarn(c){
@@ -1020,8 +1043,18 @@ init();
     (sk.pays || []).forEach(function(p){
       if (pmap[p.party] != null) payments.push([p.date, pmap[p.party], Math.round(p.amount)]);
     });
+    var bnet = {}, bpaid = {};
+    buys.forEach(function(r){ bnet[r[1]] = (bnet[r[1]] || 0) + r[3] * r[4]; });
+    (bk.par || []).forEach(function(pp){
+      var si = smap[pp.name];
+      if (si != null) bpaid[si] = (bpaid[si] || 0) + pp.paid;
+    });
+    var supRecv = sups.map(function(nm, i){
+      var n = Math.round(bnet[i] || 0), q = Math.round(bpaid[i] || 0);
+      return [nm, n, q, n - q];
+    });
     return {parties: parties, models: models, suppliers: sups, sales: sales, buys: buys, recv: recv, settlement: settlement,
-            payments: payments, ledger: ledger,
+            payments: payments, ledger: ledger, sup_recv: supRecv,
             meta: {maxDate: maxDate, minDate: minDate, salesRows: sales.length, buyRows: buys.length, annual: ['阮可友', '郭振海']}};
   }
 
