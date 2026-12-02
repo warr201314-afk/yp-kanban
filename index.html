@@ -216,7 +216,7 @@
     <div class="chartinfo" id="ar-info"></div>
   </div>
 
-  <div class="sec-title"><h2>成本看板 · 进货待结</h2><span class="hint">累计进货 − 已付货款 = 待结，不随时间筛选变化</span></div>
+  <div class="sec-title"><h2>成本看板 · 进货待结</h2><span class="hint" id="sup-hint">本财年累计进货 − 已付货款 = 待结，不随时间筛选变化</span></div>
   <div class="card">
     <div class="twrap"><table id="sup-table"></table></div>
     <div class="chartinfo" id="sup-info"></div>
@@ -724,20 +724,32 @@ function renderModelReturn(c){
 }
 
 function renderSup(){
-  const rows = (D.suprecv || []).filter(r => r[3] > 0).sort((a, b) => b[3] - a[3]);
+  const fy = currentFY();
+  const from = fy.s, to = D.meta.maxDate;
+  const net = {}, paid = {};
+  for (const r of B){ if (r[0] >= from && r[0] <= to) net[r[1]] = (net[r[1]] || 0) + r[3]*r[4]; }
+  for (const p of (D.bpayments || [])){ if (p[0] >= from && p[0] <= to) paid[p[1]] = (paid[p[1]] || 0) + p[2]; }
+  const rows = [];
+  for (let i = 0; i < D.suppliers.length; i++){
+    const n = net[i] || 0, q = paid[i] || 0, d = n - q;
+    if (d > 0) rows.push({name: D.suppliers[i], n: n, q: q, d: d});
+  }
+  rows.sort((a, b) => b.d - a.d);
   let html = '<thead><tr><th>供应商</th><th>累计进货</th><th>已付</th><th>待结</th></tr></thead><tbody>';
   let sn = 0, sp = 0, sd = 0;
   rows.forEach(r => {
-    sn += r[1]; sp += r[2]; sd += r[3];
-    html += '<tr><td>' + r[0] + '</td><td>' + fmtInt(r[1]) + '</td><td>' + fmtInt(r[2]) +
-      '</td><td style="font-weight:600">' + fmtInt(r[3]) + '</td></tr>';
+    sn += r.n; sp += r.q; sd += r.d;
+    html += '<tr><td>' + r.name + '</td><td>' + fmtInt(r.n) + '</td><td>' + fmtInt(r.q) +
+      '</td><td style="font-weight:600">' + fmtInt(r.d) + '</td></tr>';
   });
-  if (!rows.length) html += '<tr><td colspan="4" style="color:#9ca3af">没有待结的供应商</td></tr>';
+  if (!rows.length) html += '<tr><td colspan="4" style="color:#9ca3af">本财年没有待结的供应商</td></tr>';
   html += '<tr style="font-weight:600"><td>合计</td><td>' + fmtInt(sn) + '</td><td>' + fmtInt(sp) +
     '</td><td>' + fmtInt(sd) + '</td></tr></tbody>';
   document.getElementById('sup-table').innerHTML = html;
-  document.getElementById('sup-info').innerHTML = '待结供应商 <b>' + rows.length + '</b> 家　累计进货 <b>' + fmtInt(sn) +
-    '</b>　已付 <b>' + fmtInt(sp) + '</b>　待结合计 <b>' + fmtInt(sd) + '</b>';
+  document.getElementById('sup-info').innerHTML = '本财年 ' + fmtDate(from) + ' ~ ' + fmtDate(to) +
+    '　累计进货 <b>' + fmtInt(sn) + '</b>　已付 <b>' + fmtInt(sp) + '</b>　待结合计 <b>' + fmtInt(sd) + '</b>';
+  const hint = document.getElementById('sup-hint');
+  if (hint) hint.textContent = '本财年（' + fmtDate(from) + ' 起）累计进货 − 已付货款 = 待结，不随时间筛选变化';
 }
 
 function renderWarn(c){
@@ -949,10 +961,8 @@ init();
         var a = num((R[p] || [])[1]);
         if (a == null) continue;
         paid += a;
-        if (kind === 'sales'){
-          var pd = dat((R[p] || [])[0]);
-          if (pd) pays.push({party: party, date: pd, amount: a});
-        }
+        var pd = dat((R[p] || [])[0]);
+        if (pd) pays.push({party: party, date: pd, amount: a});
       }
       par.push({name: party, paid: paid});
       var blank = 0;
@@ -1039,9 +1049,12 @@ init();
       var months = Math.max((dayNo(maxDate) - dayNo(start)) / 30.44, 0.1);
       settlement.push({party: name, start: start, sales: Math.round(after), months: Math.round(months * 10) / 10, avg: Math.round(after / months), node: end});
     });
-    var payments = [];
+    var payments = [], bpayments = [];
     (sk.pays || []).forEach(function(p){
       if (pmap[p.party] != null) payments.push([p.date, pmap[p.party], Math.round(p.amount)]);
+    });
+    (bk.pays || []).forEach(function(p){
+      if (smap[p.party] != null) bpayments.push([p.date, smap[p.party], Math.round(p.amount)]);
     });
     var bnet = {}, bpaid = {};
     buys.forEach(function(r){ bnet[r[1]] = (bnet[r[1]] || 0) + r[3] * r[4]; });
@@ -1054,7 +1067,7 @@ init();
       return [nm, n, q, n - q];
     });
     return {parties: parties, models: models, suppliers: sups, sales: sales, buys: buys, recv: recv, settlement: settlement,
-            payments: payments, ledger: ledger, sup_recv: supRecv,
+            payments: payments, bpayments: bpayments, ledger: ledger, sup_recv: supRecv,
             meta: {maxDate: maxDate, minDate: minDate, salesRows: sales.length, buyRows: buys.length, annual: ['阮可友', '郭振海']}};
   }
 
